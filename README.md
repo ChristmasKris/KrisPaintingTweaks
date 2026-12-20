@@ -1,4 +1,4 @@
-# Kris's painting tweaks
+# <img src="common/src/main/resources/assets/krispaintingtweaks/icon.png" width="42" height="42" align="middle" alt=""> Kris's painting tweaks
 
 A Minecraft Java mod that smooths lighting across paintings, cycles through designs without repeats for each player, and adds optional painting IDs to F3. Supports Fabric, Quilt, and NeoForge.
 
