@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="krispaintingtweaks"
+version="${version}"
+displayName="Kris's painting tweaks"
+authors="Kristian Benko"
+description="Smooth painting lighting, non-repeating placement per player and world, and optional painting IDs in F3."
+
+[[mixins]]
+config="krispaintingtweaks.mixins.json"
+
+[[dependencies.krispaintingtweaks]]
+modId="neoforge"
+type="required"
+versionRange="[26.3.0.119,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.krispaintingtweaks]]
+modId="minecraft"
+type="required"
+versionRange="[26.3,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.krispaintingtweaks]]
+modId="cloth_config"
+type="optional"
+ordering="AFTER"
+side="CLIENT"

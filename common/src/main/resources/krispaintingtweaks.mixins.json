@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "kris.paintingtweaks.mixin",
+  "plugin": "kris.paintingtweaks.mixin.PaintingMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["PaintingPlacementMixin"],
+  "client": [
+    "client.PaintingRendererMixin",
+    "client.StreamingPaintingGeometryMixin",
+    "client.DebugScreenOverlayMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

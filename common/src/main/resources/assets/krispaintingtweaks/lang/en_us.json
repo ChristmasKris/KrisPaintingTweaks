@@ -1,0 +1,10 @@
+{
+  "config.krispaintingtweaks.title": "Kris's painting tweaks",
+  "config.krispaintingtweaks.general": "Paintings",
+  "config.krispaintingtweaks.lighting": "Smooth painting lighting",
+  "config.krispaintingtweaks.lighting.tooltip": "Blend light across large paintings. Requires Smooth Lighting in your video settings.",
+  "config.krispaintingtweaks.placement": "Non-repeating painting placement",
+  "config.krispaintingtweaks.placement.tooltip": "See each painting of a given size once per cycle. Applies to worlds you host. Remote servers control their own setting.",
+  "config.krispaintingtweaks.id": "Show painting ID in F3",
+  "config.krispaintingtweaks.id.tooltip": "Look at a painting within reach with F3 open to see its variant ID."
+}

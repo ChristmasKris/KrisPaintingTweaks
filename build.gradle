@@ -1,0 +1,31 @@
+plugins {
+    id 'base'
+}
+
+subprojects {
+    apply plugin: 'java-library'
+    version = mod_version
+    group = maven_group
+    base.archivesName = "krispaintingtweaks-${name}"
+
+    sourceSets.main.java.srcDir rootProject.file('common/src/main/java')
+    sourceSets.main.resources.srcDir rootProject.file('common/src/main/resources')
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(25)
+        withSourcesJar()
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 25
+        options.encoding = 'UTF-8'
+    }
+    jar { from rootProject.file('LICENSE') }
+    tasks.withType(JavaExec).configureEach {
+        jvmArgs '-XX:StackShadowPages=32', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+    }
+}
+
+tasks.register('releaseJars', Copy) {
+    from subprojects.collect { it.tasks.named('jar') }
+    into layout.buildDirectory.dir('libs')
+}
+assemble.dependsOn releaseJars

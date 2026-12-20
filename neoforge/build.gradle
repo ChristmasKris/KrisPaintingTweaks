@@ -1,0 +1,57 @@
+plugins {
+    id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+repositories {
+    maven { url = 'https://maven.shedaniel.me/' }
+}
+
+sourceSets { gametest }
+sourceSets.gametest.java.srcDir rootProject.file('common/src/gametest/java')
+
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo sourceSets.gametest
+    runs {
+        client {
+            client()
+            gameDirectory = file('build/run/client')
+        }
+        clientTest {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('build/run/clientTest')
+            systemProperty 'krispaintingtweaks.clientTest', 'true'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('build/run/gameTest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'krispaintingtweaks'
+        }
+    }
+    mods {
+        krispaintingtweaks {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+dependencies {
+    gametestImplementation sourceSets.main.output
+    def cloth = "me.shedaniel.cloth:cloth-config-neoforge:${project.neo_cloth_version}"
+    compileOnly cloth
+    if (!project.hasProperty('noCloth')) {
+        runtimeOnly cloth
+        gametestRuntimeOnly cloth
+    }
+    if (project.hasProperty('compat')) {
+        gametestRuntimeOnly rootProject.fileTree(dir: 'work/compat-neo', include: ['*.jar'])
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
+}
