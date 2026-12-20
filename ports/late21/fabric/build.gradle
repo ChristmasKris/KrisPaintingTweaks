@@ -1,0 +1,45 @@
+plugins { id 'net.fabricmc.fabric-loom-remap' version '1.17.21' }
+
+repositories { maven { url = 'https://maven.terraformersmc.com/releases/' } }
+
+dependencies {
+    minecraft "com.mojang:minecraft:$mcVersion"
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${cfg[0]}+$mcVersion"
+    modCompileOnly("com.terraformersmc:modmenu:${cfg[2]}") { transitive = false }
+    modCompileOnly("me.shedaniel.cloth:cloth-config-fabric:${cfg[3]}") { transitive = false }
+}
+
+releaseJar { from remapJar }
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'krispaintingtweaks-test'
+        enableGameTests = true
+    }
+}
+loom.runs.gameTest.runDir project.relativePath(new File(work, 'fabric/server'))
+
+def tests = tasks.register('prepareTests', Sync) {
+    inputs.property 'release', mcVersion
+    into layout.buildDirectory.dir('generated/sources/serverTest')
+    from(new File(repo, 'fabric/src/gametest/java')) { include '**/PaintingRotationTest.java' }
+    boolean lanBlock = false
+    filter { String line ->
+        // The integrated-server LAN simulation is specific to 26.x. This task
+        // always runs two fake players on the headless GameTest server.
+        if (line.contains('if (!server.isSingleplayer())')) {
+            lanBlock = true
+            return '        checkIsolation(owner, guest);'
+        }
+        if (line == '    }') lanBlock = false
+        if (lanBlock) return null
+        line = line.replace('EntityTypes', 'EntityType')
+        if (patch < 11) line = line.replace('Identifier', 'ResourceLocation').replace('decoration.painting.', 'decoration.')
+        if (patch == 5) line = line.replace('.level()', '.serverLevel()')
+        line
+    }
+}
+sourceSets.gametest.java.srcDir tests

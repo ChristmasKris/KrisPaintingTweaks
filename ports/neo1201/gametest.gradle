@@ -1,0 +1,87 @@
+sourceSets { gametest }
+configurations.gametestRuntimeOnly.extendsFrom(configurations.runtimeOnly)
+dependencies {
+    gametestImplementation sourceSets.main.output
+    if (project.hasProperty('withCloth')) modRuntimeOnly 'me.shedaniel.cloth:cloth-config-forge:11.1.165'
+}
+legacyForge {
+    addModdingDependenciesTo sourceSets.gametest
+    mods {
+        krispaintingtweaks { sourceSet sourceSets.gametest }
+    }
+    runs {
+        gameTestServer {
+            server()
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('build/run/gameTestFlat')
+            systemProperty 'forge.gameTestServer', 'true'
+            systemProperty 'forge.enabledGameTestNamespaces', 'krispaintingtweaks'
+        }
+        clientTest {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('build/run/clientTest')
+            systemProperty 'krispaintingtweaks.clientTest', 'true'
+        }
+    }
+}
+
+tasks.named('runGameTestServer') {
+    doFirst {
+        def dir = file('build/run/gameTestFlat')
+        dir.mkdirs()
+        new File(dir, 'server.properties').text = '''server-ip=127.0.0.1
+server-port=0
+level-type=minecraft:flat
+generator-settings={"layers":[{"block":"minecraft:bedrock","height":1}],"biome":"minecraft:plains"}
+generate-structures=false
+view-distance=3
+simulation-distance=3
+'''
+    }
+    doLast {
+        def log = file('build/run/gameTestFlat/logs/latest.log')
+        if (!log.exists() || !log.text.contains('Verified independent cycles and NBT')) {
+            throw new GradleException('Server painting placement test did not finish')
+        }
+    }
+}
+
+def tests = tasks.register('prepareTests', Sync) {
+    inputs.file file('gametest.gradle')
+    from new File(shared, 'test')
+    into layout.buildDirectory.dir('generated/sources/test')
+    filter { String line ->
+        line.replace('net.neoforged.neoforge.', 'net.minecraftforge.')
+            .replace('System.out.println(', 'org.slf4j.LoggerFactory.getLogger(PaintingTweaks.MOD_ID).info(')
+            .replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+            .replace('variant.width()', 'variant.getWidth() / 16')
+            .replace('variant.height()', 'variant.getHeight() / 16')
+    }
+}
+sourceSets.gametest.java.srcDir tests
+
+// Create an empty 5x5x5 test structure with a single air palette entry.
+def template = tasks.register('emptyTestTemplate') {
+    def dir = layout.buildDirectory.dir('generated/template')
+    outputs.dir dir
+    doLast {
+        def target = new File(dir.get().asFile, 'data/krispaintingtweaks/structures/empty.nbt')
+        target.parentFile.mkdirs()
+        target.withOutputStream { stream ->
+            new DataOutputStream(new java.util.zip.GZIPOutputStream(stream)).withCloseable { nbt ->
+                nbt.writeByte(10); nbt.writeUTF('')
+                nbt.writeByte(3); nbt.writeUTF('DataVersion'); nbt.writeInt(3465)
+                nbt.writeByte(9); nbt.writeUTF('size'); nbt.writeByte(3); nbt.writeInt(3)
+                3.times { nbt.writeInt(5) }
+                nbt.writeByte(9); nbt.writeUTF('palette'); nbt.writeByte(10); nbt.writeInt(1)
+                nbt.writeByte(8); nbt.writeUTF('Name'); nbt.writeUTF('minecraft:air'); nbt.writeByte(0)
+                ['blocks', 'entities'].each { field ->
+                    nbt.writeByte(9); nbt.writeUTF(field); nbt.writeByte(10); nbt.writeInt(0)
+                }
+                nbt.writeByte(0)
+            }
+        }
+    }
+}
+sourceSets.gametest.resources.srcDir template

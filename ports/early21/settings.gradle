@@ -1,0 +1,18 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'krispaintingtweaks-early21'
+def target = providers.gradleProperty('loader').getOrElse('fabric')
+if (!(target in ['fabric', 'neoforge'])) throw new GradleException('Use -Ploader=fabric or -Ploader=neoforge')
+include target
+// Early NeoForge releases predate the ModDev bundle. Use their public API jars
+// against Minecraft's official names without remapping the NeoForge output.
+def mc = providers.gradleProperty('mc').getOrElse('1.21.4')
+if (target == 'neoforge' && mc in ['1.20.2', '1.20.3', '1.20.4', '1.20.5']) {
+    project(':neoforge').buildFileName = 'legacy.gradle'
+}

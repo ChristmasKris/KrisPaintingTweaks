@@ -41,7 +41,7 @@ public final class PaintingRotation extends SavedData {
         return RotationStorage.get(server).players.getOrDefault(playerId, Map.of());
     }
 
-    static void invalidateVariants(MinecraftServer server) {
+    public static void invalidateVariants(MinecraftServer server) {
         RotationStorage.get(server).variantsBySize = null;
     }
 

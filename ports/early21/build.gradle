@@ -1,0 +1,44 @@
+def targets = [
+        // Fabric API, Mod Menu, Cloth Config, NeoForge
+        '1.21.4': ['0.119.4', '13.0.4', '17.0.144', '21.4.161'],
+        '1.21.3': ['0.114.1', '12.0.1', '16.0.143', '21.3.100'],
+        '1.21.2': ['0.106.1', '12.0.0', '16.0.143', '21.2.1-beta'],
+        '1.21.1': ['0.116.19', '11.0.5', '15.0.166', '21.1.268'],
+        '1.21'  : ['0.102.0', '11.0.5', '15.0.166', '21.0.167'],
+        '1.20.6': ['0.100.8', '10.0.0', '14.0.139', '20.6.144'],
+        '1.20.5': ['0.97.8', '10.0.0', '14.0.139', '20.5.21-beta'],
+        '1.20.4': ['0.97.3', '9.2.0', '13.0.138', '20.4.253'],
+        '1.20.3': ['0.91.1', '9.2.0', '13.0.138', '20.3.8-beta'],
+        '1.20.2': ['0.91.6', '8.0.1', '12.0.137', '20.2.93'],
+        '1.20.1': ['0.92.13', '7.2.2', '11.1.165', null],
+        '1.20'  : ['0.83.0', '7.2.2', '11.1.165', null]
+]
+ext.mc = providers.gradleProperty('mc').getOrElse('1.21.4')
+if (!targets.containsKey(mc)) throw new GradleException("Unsupported release: $mc")
+ext.api = targets[mc][0] + '+' + mc
+ext.menu = targets[mc][1]
+ext.cloth = targets[mc][2]
+ext.neo = targets[mc][3]
+ext.repo = file('../..')
+ext.pre21 = mc.startsWith('1.20')
+ext.stateRenderer = mc in ['1.21.2', '1.21.3', '1.21.4']
+ext.legacy = pre21 && !(mc in ['1.20.5', '1.20.6'])
+ext.jdk = legacy ? 17 : 21
+subprojects {
+    apply plugin: 'java-library'
+    group = 'kris.paintingtweaks'
+    version = '1.0.0+' + mc
+    apply from: new File(repo, 'gradle/archive-name.gradle')
+    layout.buildDirectory = file("build/${mc}")
+    java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+    tasks.withType(JavaCompile).configureEach {
+        options.release = jdk
+        options.encoding = 'UTF-8'
+    }
+    jar { from new File(repo, 'LICENSE') }
+    repositories {
+        maven { url = 'https://maven.terraformersmc.com/releases/'; content { includeGroup 'com.terraformersmc' } }
+        maven { url = 'https://maven.shedaniel.me/'; content { includeGroup 'me.shedaniel.cloth' } }
+        mavenCentral()
+    }
+}

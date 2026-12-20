@@ -1,0 +1,45 @@
+plugins { id 'net.neoforged.moddev' version "${moddev_version}" }
+
+repositories { maven { url = 'https://maven.shedaniel.me/' } }
+
+sourceSets { gametest }
+sharedSources('gametest')
+
+neoForge {
+    enable {
+        version = neoVersion
+        disableRecompilation = true
+    }
+    addModdingDependenciesTo sourceSets.gametest
+    runs {
+        clientTest {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = layout.buildDirectory.dir('run/clientTest').get().asFile
+            systemProperty 'krispaintingtweaks.clientTest', 'true'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = layout.buildDirectory.dir('run/gameTest').get().asFile
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'krispaintingtweaks'
+        }
+    }
+    mods {
+        krispaintingtweaks {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+dependencies {
+    gametestImplementation sourceSets.main.output
+    def cloth = "me.shedaniel.cloth:cloth-config-neoforge:$clothVersion"
+    compileOnly cloth
+    if (!project.hasProperty('noCloth')) {
+        runtimeOnly cloth
+        gametestRuntimeOnly cloth
+    }
+    if (project.hasProperty('compat')) gametestRuntimeOnly fileTree(new File(repo, "work/early26/compat/${rootProject.minecraft}/neoforge")) { include '*.jar' }
+}

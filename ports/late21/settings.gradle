@@ -1,0 +1,13 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'krispaintingtweaks-late21'
+def loader = providers.gradleProperty('loader').getOrElse('both')
+if (loader in ['fabric', 'both']) include 'fabric'
+if (loader in ['neoforge', 'both']) include 'neoforge'

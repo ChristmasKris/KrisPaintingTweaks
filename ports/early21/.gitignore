@@ -1,0 +1,8 @@
+/.gradle/
+/build/
+/fabric/build/
+/neoforge/build/
+/fabric/.gradle/
+/neoforge/.gradle/
+/fabric/run/
+/neoforge/run/

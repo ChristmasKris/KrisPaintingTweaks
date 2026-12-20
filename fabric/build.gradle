@@ -17,6 +17,33 @@ fabricApi {
 }
 
 sourceSets.gametest.java.srcDir rootProject.file('common/src/gametest/java')
+sourceSets.gametest.java.srcDir rootProject.file('common/src/fabricGametest/java')
+sourceSets.gametest.resources.srcDir rootProject.file('common/src/fabricGametest/resources')
+processGametestResources {
+    filesMatching('fabric.mod.json') {
+        filter { it.replace('"entrypoints":', '"mixins": ["krispaintingtweaks.test.mixins.json"], "entrypoints":') }
+    }
+}
+
+if (newDebugGroups) {
+    def original = file('src/main/java/kris/paintingtweaks')
+    sourceSets.main.java.exclude {
+        it.file.parentFile == original && it.name in ['PaintingTweaks.java', 'RotationStorage.java']
+    }
+    sourceSets.main.java.srcDir 'src/mc26_4/java'
+    sourceSets.gametest.java.srcDir 'src/mc26_4/gametest'
+    // A pre-existing world already has a native data file, so it cannot
+    // exercise importing an attachment during the first world load.
+    loom.runs.named('gameTest') {
+        runDir "build/$minecraft_version/run/import-${UUID.randomUUID()}"
+    }
+    tasks.named('runGameTest') { jvmArgs '-Dkrispaintingtweaks.testImport=true' }
+    processGametestResources {
+        filesMatching('fabric.mod.json') {
+            filter { it.replace('"server": [', '"server": ["kris.paintingtweaks.ImportTest", ') }
+        }
+    }
+}
 
 loom {
     runs {
@@ -62,10 +89,25 @@ dependencies {
     gametestCompileOnly modMenu
     if (!project.hasProperty('noMenu')) runtimeOnly modMenu
     if (!project.hasProperty('noCloth')) runtimeOnly cloth
-    if (project.hasProperty('compat')) runtimeOnly rootProject.fileTree(dir: 'work/compat', include: ['*.jar'])
+    if (project.hasProperty('compat')) runtimeOnly rootProject.fileTree(dir: newDebugGroups ? "work/compat/$minecraft_version/fabric" : 'work/compat', include: ['*.jar'])
 }
 
 processResources {
     inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') { expand version: project.version }
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+        if (newDebugGroups) {
+            filter { String line ->
+                if (line.contains('"fabric-api":')) return null
+                line.replace('~26.3', minecraft_version)
+                    .replace('"java": ">=25",', '"java": ">=25"')
+                    .replace('"suggests": {', '"suggests": { "fabric-api": "*",')
+            }
+        }
+    }
+    if (newDebugGroups) {
+        filesMatching('krispaintingtweaks.mixins.json') {
+            filter { it.replace('"PaintingPlacementMixin"', '"PaintingPlacementMixin", "ReloadMixin"') }
+        }
+    }
 }

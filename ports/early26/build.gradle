@@ -1,0 +1,82 @@
+plugins { id 'base' }
+
+ext.minecraft = providers.gradleProperty('mc').getOrElse('26.2')
+ext.neoVersion = [
+    '26.1': '26.1.0.19-beta',
+    '26.1.1': '26.1.1.15-beta',
+    '26.1.2': '26.1.2.130',
+    '26.2': '26.2.0.95'
+][minecraft]
+if (!neoVersion) throw new GradleException("Unsupported release: $minecraft")
+
+ext.firstDrop = minecraft.startsWith('26.1')
+ext.clothVersion = firstDrop ? '26.1.170' : '26.2.171'
+ext.repo = file('../..')
+
+subprojects {
+    apply plugin: 'java-library'
+    version = "1.0.0+${minecraft}"
+    group = 'kris.paintingtweaks'
+    apply from: new File(repo, 'gradle/archive-name.gradle')
+    layout.buildDirectory = file("build/$minecraft")
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 25
+        options.encoding = 'UTF-8'
+    }
+    tasks.withType(JavaExec).configureEach {
+        jvmArgs '-XX:StackShadowPages=32', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
+    }
+    jar { from new File(repo, 'LICENSE') }
+
+    // Adapt the shared implementation and tests to the old HUD and LAN state.
+    ext.sharedSources = { String source ->
+        def adapted = tasks.register("prepare${source.capitalize()}Sources", Sync) {
+            from new File(repo, "common/src/$source/java")
+            from new File(repo, "${project.name}/src/$source/java")
+            into layout.buildDirectory.dir("generated/$source")
+            inputs.file(rootProject.buildFile)
+            filteringCharset = 'UTF-8'
+            if (project.name == 'neoforge') {
+                filesMatching('**/PaintingMixinPlugin.java') {
+                    filter { String line ->
+                        line.replace('implements IMixinConfigPlugin', 'implements MixinPluginDefaults')
+                    }
+                }
+            }
+            if (firstDrop) {
+                filter { String line ->
+                    line.replace('.gui.hud.isHidden()', '.options.hideGui')
+                        .replace('client.gui.overlay()', 'client.getOverlay()')
+                        .replace('client.gui.screen()', 'client.screen')
+                        .replace('world.getConnection()', 'world.getClientLevel()')
+                        .replace('EntityTypes', 'EntityType')
+                        .replace('"multiplayerScope"', '"publishedPort"')
+                        .replace('MinecraftServer.MultiplayerScope.LAN', '25565')
+                }
+            }
+        }
+        sourceSets[source].java.srcDir adapted
+        sourceSets[source].resources.srcDir new File(repo, "common/src/$source/resources")
+        sourceSets[source].resources.srcDir new File(repo, "${name}/src/$source/resources")
+    }
+    sharedSources('main')
+    processResources {
+        inputs.property 'version', project.version
+        filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) {
+            expand version: project.version
+            filter { String line ->
+                line.replace('~26.3', minecraft)
+                    .replace('[26.3,26.4)', "[$minecraft]")
+                    .replace('[26.3.0.119,26.4)', "[$neoVersion,)")
+            }
+        }
+    }
+    tasks.register('releaseJar', Copy) {
+        from jar
+        into new File(repo, "work/early26/releases/$minecraft")
+    }
+}
+
+tasks.register('releaseJars') { dependsOn subprojects.collect { it.tasks.named('releaseJar') } }
+assemble.dependsOn releaseJars

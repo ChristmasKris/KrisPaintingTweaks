@@ -1,0 +1,18 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+if (!neo) throw new GradleException('This release has no supported NeoForge build')
+neoForge {
+    enable {
+        version = project.neo
+        disableRecompilation = true
+    }
+    mods {
+        krispaintingtweaks { sourceSet sourceSets.main }
+    }
+}
+dependencies {
+    compileOnly("me.shedaniel.cloth:cloth-config-neoforge:${cloth}") { transitive = false }
+}
+apply from: rootProject.file('sources.gradle')
+if (project.hasProperty('gameTests')) apply from: rootProject.file('gametest.gradle')

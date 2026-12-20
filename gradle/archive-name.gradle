@@ -1,0 +1,2 @@
+// Fabric and Quilt share one JAR. Loader IDs and the mod ID stay lowercase.
+base.archivesName = project.name == 'fabric' ? 'KrisPaintingTweaks-Fabric-Quilt' : 'KrisPaintingTweaks-NeoForge'

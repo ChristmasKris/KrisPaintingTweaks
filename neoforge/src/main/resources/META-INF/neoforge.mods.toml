@@ -6,6 +6,8 @@ license="All Rights Reserved"
 modId="krispaintingtweaks"
 version="${version}"
 displayName="Kris's painting tweaks"
+logoFile="assets/krispaintingtweaks/icon.png"
+logoBlur=false
 authors="Kristian Benko"
 description="Smooth painting lighting, non-repeating placement per player and world, and optional painting IDs in F3."
 

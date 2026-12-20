@@ -2,7 +2,7 @@
 
 A Minecraft Java mod that smooths lighting across paintings, cycles through designs without repeats for each player, and adds optional painting IDs to F3. Supports Fabric, Quilt, and NeoForge.
 
-Minecraft Java Edition 26.3 · Kristian Benko
+Minecraft Java Edition 1.20 through 26.4.1 · Kristian Benko
 
 Hang a painting, break it and try again. You'll see each design of the same size once before the cycle starts over. A lantern beside a large painting casts a smooth gradient across the canvas.
 
@@ -12,13 +12,18 @@ Hang a painting, break it and try again. You'll see each design of the same size
 
 ## Installation
 
-Choose **one** file for your loader. The same file works on clients and servers. Place it in the instance's `mods` folder.
+Choose **one** file for your loader and exact Minecraft release. The same file works on clients and servers. Place it in the instance's `mods` folder.
 
 | Loader | File | Required library |
 | --- | --- | --- |
-| Fabric 0.19.5+ | `krispaintingtweaks-fabric-1.0.0+26.3.jar` | Fabric API for 26.3 |
-| Quilt (tested on 0.30.2) | The same Fabric JAR | Fabric API for 26.3 |
-| NeoForge 26.3.0.119+ for Minecraft 26.3 | `krispaintingtweaks-neoforge-1.0.0+26.3.jar` | None |
+| Fabric or Quilt | `KrisPaintingTweaks-Fabric-Quilt-1.0.0+<mc>.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) through 26.3 |
+| NeoForge | `KrisPaintingTweaks-NeoForge-1.0.0+<mc>.jar` | None |
+
+The part after `+` is your Minecraft version, for example `+1.21.5`. NeoForge support starts at 1.20.1. Some Minecraft releases only have beta NeoForge builds.
+
+**On 26.4 and 26.4.1**, Fabric API is optional for new worlds. To keep your painting history when upgrading from 26.3 on Fabric or Quilt, install a matching Fabric API on the host before opening the upgraded world for the first time.
+
+Quilt Loader 0.30.2 ran both of these versions in direct tests without Fabric API. The matching Fabric API builds require a newer loader. Use Fabric if you need to import history or your Quilt launcher does not list the release.
 
 | Where the mod is installed | What happens |
 | --- | --- |
@@ -31,7 +36,7 @@ For all three features in multiplayer, install the JAR on the host or server and
 
 ## Settings
 
-For an in-game settings screen, install the matching [Cloth Config](https://modrinth.com/mod/cloth-config) build. On Fabric and Quilt, also install [Mod Menu](https://modrinth.com/mod/modmenu). NeoForge has its own Mods screen. Select **Kris's painting tweaks → Configure**. All settings are also available in `config/krispaintingtweaks.json` while the game or server is closed.
+For an in-game settings screen, install the matching [Cloth Config](https://modrinth.com/mod/cloth-config) build. On Fabric and Quilt, also install [Mod Menu](https://modrinth.com/mod/modmenu). NeoForge has its own Mods screen. For NeoForge 1.20.1, use the Forge build of Cloth Config. Select **Kris's painting tweaks → Configure**. All settings are also available in `config/krispaintingtweaks.json` while the game or server is closed.
 
 | Option | Default | Effect |
 | --- | --- | --- |
@@ -43,11 +48,13 @@ For an in-game settings screen, install the matching [Cloth Config](https://modr
 
 ## How placement works
 
-Minecraft still decides what size fits the wall. Each player has a separate cycle for every width and height, saved with the world and shared between its dimensions. If you've seen all eight vanilla 1×1 designs, the next cycle starts with a different design from the last one you placed. A size with only one available design always uses it.
+Minecraft still decides what size fits the wall. Leave a 1×1 space and you'll see every available 1×1 design once in random order. If there's more than one design, a new cycle always starts with a different painting from the last one you placed.
+
+Each player has a separate cycle for every width and height. Progress is saved with the world and shared across its dimensions.
 
 Failed placements and items with a specific design leave the cycle alone. Disabling the option pauses the cycle. The mod reads the placeable painting tag, so data packs can add more designs.
 
-Fabric and Quilt use the same world data. NeoForge stores its history separately. Changing between these two builds starts a separate cycle.
+Fabric and Quilt use the same world data. Storage formats vary across Minecraft releases and loaders. Back up your world before changing versions or loaders.
 
 ## License
 

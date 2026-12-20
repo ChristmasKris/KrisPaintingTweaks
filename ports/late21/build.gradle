@@ -1,0 +1,101 @@
+plugins { id 'base' }
+
+def versions = [
+    '1.21.5' : ['0.128.2', '21.5.101', '14.0.2', '18.0.145'],
+    '1.21.6' : ['0.128.2', '21.6.20-beta', '15.0.2', '19.0.147'],
+    '1.21.7' : ['0.129.0', '21.7.25-beta', '15.0.2', '19.0.147'],
+    '1.21.8' : ['0.136.1', '21.8.57', '15.0.2', '19.0.167'],
+    '1.21.9' : ['0.134.1', '21.9.16-beta', '16.0.1', '20.0.149'],
+    '1.21.10': ['0.138.4', '21.10.64', '16.0.1', '20.0.168'],
+    '1.21.11': ['0.141.7', '21.11.48', '17.0.1', '21.11.169']
+]
+ext.mcVersion = findProperty('mc') ?: '1.21.5'
+if (!versions[mcVersion]) throw new GradleException("Unsupported release: $mcVersion")
+ext.patch = mcVersion.tokenize('.').last().toInteger()
+ext.cfg = versions[mcVersion]
+ext.repo = file('../..')
+ext.work = file("../../work/late21/$mcVersion")
+subprojects {
+    apply plugin: 'java-library'
+    version = "1.0.0+$mcVersion"
+    group = 'kris.paintingtweaks'
+    apply from: new File(repo, 'gradle/archive-name.gradle')
+    layout.buildDirectory.set(new File(work, "$name/build"))
+    java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 21
+    }
+    tasks.withType(JavaExec).configureEach {
+        jvmArgs '-XX:ActiveProcessorCount=4'
+    }
+    repositories { maven { url = 'https://maven.shedaniel.me/' } }
+    jar { from new File(repo, 'LICENSE') }
+
+    // Keep the gameplay logic in the main source tree. These changes bridge
+    // package moves and the 1.21.9 changes to the renderer and debug overlay.
+    def shared = tasks.register('prepareSources', Sync) {
+        inputs.property 'release', mcVersion
+        def identifier = patch < 11 ? 'ResourceLocation' : 'Identifier'
+        // Before the 1.21.9 renderer rewrite, More Culling emitted vertices
+        // in a cancellable callback instead of a deferred mesh submission.
+        def culled = '(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;[III' +
+                'Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;' +
+                'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V'
+        into layout.buildDirectory.dir('generated/sources/port')
+        from(new File(repo, 'common/src/main/java')) {
+            exclude '**/PaintingMixinPlugin.java', '**/StreamingPaintingGeometryMixin.java'
+            exclude '**/DebugScreenOverlayMixin.java'
+        }
+        if (patch >= 9) from rootProject.file('since9')
+        from(new File(repo, "${project.name}/src/main/java")) { exclude '**/RotationStorage.java' }
+        filter { String line ->
+            line = line.replace('RotationStorage.register();', '')
+                    .replace('client.gui.hud.isHidden()', 'client.options.hideGui')
+                    .replace('key.identifier().toShortString()', 'key.identifier().toString().replaceFirst("^minecraft:", "")')
+                    .replace('Identifier', identifier)
+                    .replace('private static int krispaintingtweaks$frontLight', 'private int krispaintingtweaks$frontLight')
+            if (patch < 11) {
+                line = line.replace('decoration.painting.', 'decoration.')
+                        .replace('key.identifier()', 'key.location()')
+                if (patch >= 9) line = line.replace('isOverlayVisible()', 'isF3Visible()')
+            }
+            if (patch < 9) {
+                line = line.replace('client.debugEntries.isOverlayVisible()', 'client.getDebugOverlay().showDebugScreen()')
+                        .replace('{"lambda$renderPainting$0", CULLED_MESH}', '{"renderPainting", "' + culled + '"}')
+            } else if (project.name == 'fabric') {
+                // Loom's official mappings keep intermediary names for lambdas.
+                line = line.replace('lambda$renderPainting$0', 'method_72990')
+            }
+            line
+        }
+    }
+    sourceSets.main.java.srcDir shared
+    sourceSets.main.java.srcDir rootProject.file('shared')
+    if (patch < 9) sourceSets.main.java.srcDir rootProject.file('before9')
+    sourceSets.main.resources.srcDir new File(repo, 'common/src/main/resources')
+    sourceSets.main.resources.srcDir new File(repo, "${project.name}/src/main/resources")
+    processResources {
+        inputs.properties(version: project.version, mc: mcVersion, neo: cfg[1])
+        filesMatching('krispaintingtweaks.mixins.json') {
+            filter { String line ->
+                if (line.contains('"plugin"') || line.contains('StreamingPaintingGeometryMixin')) return null
+                line.replace('JAVA_25', 'JAVA_21')
+            }
+        }
+        filesMatching('fabric.mod.json') {
+            expand version: project.version
+            filter { String line -> line.replace('~26.3', mcVersion).replace('>=25', '>=21') }
+        }
+        filesMatching('META-INF/neoforge.mods.toml') {
+            expand version: project.version
+            filter { String line ->
+                line.replace('[26.3.0.119,26.4)', "[${cfg[1]},21.${patch + 1})")
+                        .replace('[26.3,26.4)', "[$mcVersion]")
+            }
+        }
+    }
+    tasks.register('releaseJar', Copy) {
+        into rootProject.file("../../work/late21/releases/$mcVersion")
+    }
+}

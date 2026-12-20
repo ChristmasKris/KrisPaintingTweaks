@@ -10,23 +10,26 @@ sourceSets { gametest }
 sourceSets.gametest.java.srcDir rootProject.file('common/src/gametest/java')
 
 neoForge {
-    version = project.neo_version
+    enable {
+        version = project.neo_version
+        disableRecompilation = true
+    }
     addModdingDependenciesTo sourceSets.gametest
     runs {
         client {
             client()
-            gameDirectory = file('build/run/client')
+            gameDirectory = layout.buildDirectory.dir('run/client')
         }
         clientTest {
             client()
             sourceSet = sourceSets.gametest
-            gameDirectory = file('build/run/clientTest')
+            gameDirectory = layout.buildDirectory.dir('run/clientTest')
             systemProperty 'krispaintingtweaks.clientTest', 'true'
         }
         gameTestServer {
             type = 'gameTestServer'
             sourceSet = sourceSets.gametest
-            gameDirectory = file('build/run/gameTest')
+            gameDirectory = layout.buildDirectory.dir('run/gameTest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'krispaintingtweaks'
         }
     }
@@ -47,11 +50,16 @@ dependencies {
         gametestRuntimeOnly cloth
     }
     if (project.hasProperty('compat')) {
-        gametestRuntimeOnly rootProject.fileTree(dir: 'work/compat-neo', include: ['*.jar'])
+        gametestRuntimeOnly rootProject.fileTree(dir: newDebugGroups ? "work/compat/$minecraft_version/neoforge" : 'work/compat-neo', include: ['*.jar'])
     }
 }
 
 processResources {
     inputs.property 'version', project.version
-    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: project.version
+        if (newDebugGroups) {
+            filter { it.replace('[26.3,26.4)', "[$minecraft_version]").replace('[26.3.0.119,26.4)', "[$neo_version,)") }
+        }
+    }
 }

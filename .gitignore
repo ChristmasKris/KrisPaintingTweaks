@@ -29,3 +29,6 @@
 /neoforge/run/
 /fabric/.gradle/
 /neoforge/.gradle/
+/ports/**/.gradle/
+/ports/**/build/
+/ports/**/run/

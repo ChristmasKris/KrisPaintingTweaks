@@ -1,0 +1,114 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.150'
+}
+
+version = '1.0.0+1.20.1'
+group = 'kris.paintingtweaks'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+ext.repo = file('../..')
+ext.shared = file('../early21')
+apply from: new File(repo, 'gradle/archive-name.gradle')
+
+repositories {
+    maven { url = 'https://maven.shedaniel.me/'; content { includeGroup 'me.shedaniel.cloth' } }
+    mavenCentral()
+}
+
+legacyForge {
+    enable {
+        neoForgeVersion = '1.20.1-47.1.106'
+        disableRecompilation = true
+    }
+    mods {
+        krispaintingtweaks { sourceSet sourceSets.main }
+    }
+}
+
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    modCompileOnly 'me.shedaniel.cloth:cloth-config-forge:11.1.165'
+}
+
+mixin {
+    add sourceSets.main, 'krispaintingtweaks.refmap.json'
+    config 'krispaintingtweaks.mixins.json'
+}
+jar {
+    from new File(repo, 'LICENSE')
+    manifest.attributes 'MixinConfigs': 'krispaintingtweaks.mixins.json'
+}
+tasks.register('releaseJar', Copy) {
+    from tasks.named('reobfJar')
+    into new File(repo, 'work/neo1201/releases/1.20.1')
+}
+
+// The original NeoForge API still used the net.minecraftforge namespace.
+// Reuse the common implementation and the immediate renderer from the 1.20 ports.
+def adapt = tasks.register('adaptSources', Sync) {
+    inputs.file project.buildFile
+    from(new File(repo, 'common/src/main/java')) {
+        exclude '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+    }
+    from new File(shared, 'src')
+    from new File(shared, 'immediate')
+    into layout.buildDirectory.dir('generated/sources/legacy')
+    filteringCharset = 'UTF-8'
+    filter { String line ->
+        if (line.contains('import net.minecraft.core.component.DataComponents;') ||
+                line.contains('SavedData.Factory<') || line.contains('PaintingRotation::new, (tag') ||
+                line.contains('wrapoperation.Operation;')) return null
+        line.replace('decoration.painting.', 'decoration.')
+            .replace('PaintingRotation extends SavedData {', 'PaintingRotation extends WorldRotation {')
+            .replace('painting.setComponent(DataComponents.PAINTING_VARIANT, ', 'painting.setVariant(')
+            .replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+            .replace('painting.getRandom()', 'level.getRandom()')
+            .replace('variant.width()', 'variant.getWidth() / 16')
+            .replace('variant.height()', 'variant.getHeight() / 16')
+            .replace('PaintingLighting.frontLight(x, y,', 'PaintingLighting.frontLight(x / 16, y / 16,')
+            .replace('.getRegisteredName()', '.unwrapKey().map(k -> k.location().toString()).orElse("")')
+            .replace('seen.getLast()', 'seen.stream().reduce((a, b) -> b).orElseThrow()')
+            .replace('computeIfAbsent(FACTORY, ID)', 'computeIfAbsent(RotationStorage::load, PaintingRotation::new, ID)')
+            .replace('CompoundTag tag, HolderLookup.Provider registry', 'CompoundTag tag')
+            .replace(' && !stack.has(DataComponents.PAINTING_VARIANT)', '')
+            .replace(' && !stack.has(DataComponents.ENTITY_DATA)', ' && stack.getTagElement("EntityTag") == null')
+            .replace('com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation', 'org.spongepowered.asm.mixin.injection.Redirect')
+            .replace('@WrapOperation', '@Redirect')
+            .replace('Operation<Boolean> original, ', '')
+            .replace('original.call(level, entity)', 'level.addFreshEntity(entity)')
+            .replace('Lcom/mojang/blaze3d/vertex/PoseStack$Pose;', 'Lorg/joml/Matrix4f;Lorg/joml/Matrix3f;')
+            .replace('PoseStack.Pose pose, VertexConsumer', 'org.joml.Matrix4f pose, org.joml.Matrix3f normal, VertexConsumer')
+            .replace('index = 10,', 'index = 11,')
+            .replace('{"renderPainting", CULLED}', '"renderPainting"')
+    }
+}
+sourceSets.main.java.srcDir adapt
+sourceSets.main.resources.srcDir new File(repo, 'common/src/main/resources')
+sourceSets.main.resources.srcDir new File(repo, 'neoforge/src/main/resources')
+processResources {
+    inputs.property 'version', project.version
+    inputs.file project.buildFile
+    filesMatching('META-INF/neoforge.mods.toml') {
+        name = 'mods.toml'
+        expand version: project.version
+        filter { String line ->
+            if (line.contains('[[mixins]]') || line.startsWith('config=')) return null
+            line.replace('type="required"', 'mandatory=true')
+                .replace('type="optional"', 'mandatory=false\nversionRange="[11,12)"')
+                .replace('loaderVersion="[1,)"', 'loaderVersion="[47,)"')
+                .replace('modId="neoforge"', 'modId="forge"')
+                .replace('[26.3,26.4)', '[1.20.1]')
+                .replace('[26.3.0.119,26.4)', '[47.1.106,)')
+                .replace('[[mods]]', '[[mods]]\ndisplayTest="IGNORE_ALL_VERSION"')
+        }
+    }
+    filesMatching('krispaintingtweaks.mixins.json') {
+        filter { String line ->
+            if (line.contains('StreamingPaintingGeometryMixin')) return null
+            if (line.contains('PaintingMixinPlugin')) return '  "minVersion": "0.8.5",\n  "refmap": "krispaintingtweaks.refmap.json",'
+            line.replace('JAVA_25', 'JAVA_17')
+        }
+    }
+}
+
+if (project.hasProperty('gameTests')) apply from: file('gametest.gradle')

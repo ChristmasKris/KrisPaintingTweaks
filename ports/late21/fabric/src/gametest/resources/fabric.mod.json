@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "krispaintingtweaks-test",
+  "version": "1.0.0",
+  "name": "Painting placement tests",
+  "entrypoints": {
+    "fabric-gametest": ["kris.paintingtweaks.PaintingServerTest"]
+  },
+  "depends": { "krispaintingtweaks": "*" }
+}

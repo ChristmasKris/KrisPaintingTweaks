@@ -1,0 +1,18 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.21'
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:0.19.5"
+    modImplementation fabricApi.module('fabric-lifecycle-events-v1', rootProject.api)
+    if (project.hasProperty('gameTests')) {
+        modRuntimeOnly("net.fabricmc.fabric-api:fabric-api:${rootProject.api}") { transitive = false }
+        modImplementation fabricApi.module('fabric-gametest-api-v1', rootProject.api)
+        modImplementation fabricApi.module('fabric-events-interaction-v0', rootProject.api)
+    }
+    modCompileOnly("com.terraformersmc:modmenu:${menu}") { transitive = false }
+    modCompileOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth}") { transitive = false }
+}
+apply from: rootProject.file('sources.gradle')
+if (project.hasProperty('gameTests')) apply from: rootProject.file('gametest.gradle')

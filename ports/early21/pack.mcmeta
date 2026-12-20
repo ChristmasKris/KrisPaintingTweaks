@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Kris's painting tweaks resources",
+    "pack_format": ${packFormat},
+    "supported_formats": [18, 26]
+  }
+}

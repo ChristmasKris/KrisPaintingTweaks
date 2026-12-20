@@ -1,0 +1,57 @@
+plugins { id 'net.neoforged.moddev' version '2.0.150' }
+
+sourceSets { gametest }
+neoForge {
+    enable {
+        version = cfg[1]
+        disableRecompilation = true
+    }
+    addModdingDependenciesTo sourceSets.gametest
+    runs {
+        clientCheck {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = new File(work, 'neoforge/client')
+            programArguments.addAll('--width', '480', '--height', '320')
+            if (project.hasProperty('compat')) systemProperty 'krispaintingtweaks.compat', 'true'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = new File(work, 'neoforge/server')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'krispaintingtweaks'
+        }
+    }
+    mods {
+        krispaintingtweaks {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+dependencies {
+    gametestImplementation sourceSets.main.output
+    if (project.hasProperty('compat')) {
+        gametestRuntimeOnly fileTree(dir: new File(work, 'neoforge/compat'), include: ['*.jar'])
+    }
+    compileOnly("me.shedaniel.cloth:cloth-config-neoforge:${cfg[3]}") { transitive = false }
+}
+
+def tests = tasks.register('prepareTests', Sync) {
+    inputs.property 'release', mcVersion
+    into layout.buildDirectory.dir('generated/sources/serverTest')
+    from(new File(repo, 'neoforge/src/gametest/java')) { include '**/PaintingServerTest.java' }
+    filter { String line ->
+        line = line.replace('EntityTypes', 'EntityType')
+                .replace('test.assertTrue(', 'check(')
+                .replace('public final class PaintingServerTest {', '''public final class PaintingServerTest {
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }''')
+        if (patch < 11) line = line.replace('Identifier', 'ResourceLocation')
+        line
+    }
+}
+sourceSets.gametest.java.srcDir tests
+releaseJar { from jar }

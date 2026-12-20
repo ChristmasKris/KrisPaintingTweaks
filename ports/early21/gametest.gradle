@@ -1,0 +1,124 @@
+// Test-only source set and resources. The release JAR contains none of these.
+sourceSets { gametest }
+if (project.name == 'fabric') {
+    sourceSets.gametest {
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+    loom {
+        mods {
+            krispaintingtweaks { sourceSet sourceSets.main }
+            'krispaintingtweaks-test' { sourceSet sourceSets.gametest }
+        }
+        runs {
+            gameTestServer {
+                server()
+                source sourceSets.gametest
+                runDir "build/${mc}/game-test" + (gradle.startParameter.projectCacheDir ? '-matrix' : '')
+                vmArg '-Dfabric-api.gametest=true'
+                vmArg '-Dfabric-api.gametest.report-file=reports/results.xml'
+                vmArg '-XX:ActiveProcessorCount=3'
+                vmArg '-Xmx1400m'
+            }
+        }
+    }
+} else {
+    if (project.buildFile.name == 'legacy.gradle') {
+        sourceSets.gametest.compileClasspath += sourceSets.main.compileClasspath
+        // Only for local testing with the official server installer. Never release this file.
+        tasks.register('serverTestJar', Jar) {
+            archiveClassifier.set('test')
+            destinationDirectory.set(layout.buildDirectory.dir('testing'))
+            from sourceSets.main.output
+            from sourceSets.gametest.output
+            from new File(repo, 'LICENSE')
+        }
+    } else {
+        neoForge {
+            addModdingDependenciesTo sourceSets.gametest
+            runs {
+                gameTestServer {
+                    type = 'gameTestServer'
+                    sourceSet = sourceSets.gametest
+                    gameDirectory = file("build/${mc}/game-test")
+                    systemProperty 'neoforge.enabledGameTestNamespaces', 'krispaintingtweaks'
+                    jvmArgument '-XX:ActiveProcessorCount=3'
+                    jvmArgument '-Xmx1400m'
+                }
+            }
+            mods {
+                krispaintingtweaks { sourceSet sourceSets.gametest }
+            }
+        }
+    }
+
+    // A tiny empty test chamber with room for the test's wall and painting.
+    def testTemplate = tasks.register('emptyTestTemplate') {
+        def dir = layout.buildDirectory.dir('generated/template')
+        outputs.dir dir
+        doLast {
+            def target = new File(dir.get().asFile, 'data/krispaintingtweaks/' + (pre21 ? 'structures' : 'structure') + '/empty.nbt')
+            target.parentFile.mkdirs()
+            target.withOutputStream { stream ->
+                new DataOutputStream(new java.util.zip.GZIPOutputStream(stream)).withCloseable { nbt ->
+                    nbt.writeByte(10); nbt.writeUTF('')
+                    nbt.writeByte(3); nbt.writeUTF('DataVersion'); nbt.writeInt(3465)
+                    nbt.writeByte(9); nbt.writeUTF('size'); nbt.writeByte(3); nbt.writeInt(3)
+                    3.times { nbt.writeInt(5) }
+                    nbt.writeByte(9); nbt.writeUTF('palette'); nbt.writeByte(10); nbt.writeInt(1)
+                    nbt.writeByte(8); nbt.writeUTF('Name'); nbt.writeUTF('minecraft:air'); nbt.writeByte(0)
+                    ['blocks', 'entities'].each { field ->
+                        nbt.writeByte(9); nbt.writeUTF(field); nbt.writeByte(10); nbt.writeInt(0)
+                    }
+                    nbt.writeByte(0)
+                }
+            }
+        }
+    }
+    sourceSets.gametest.resources.srcDir testTemplate
+}
+dependencies {
+    gametestImplementation sourceSets.main.output
+}
+def fabricTest = project.name == 'fabric'
+def portTests = tasks.register('portTests', Sync) {
+    inputs.file rootProject.file('gametest.gradle')
+    from rootProject.file('test')
+    into layout.buildDirectory.dir('generated/test')
+    filter { line ->
+        if (fabricTest) {
+            if (line.startsWith('import net.neoforged.neoforge.gametest.') || line.startsWith('@GameTestHolder') || line.startsWith('@PrefixGameTestTemplate')) return null
+            line = line.replace('net.neoforged.neoforge.common.util.FakePlayerFactory', 'net.fabricmc.fabric.api.entity.FakePlayer')
+                    .replace('FakePlayerFactory.get(', 'FakePlayer.get(')
+                    .replace('class PaintingServerTest {', 'class PaintingServerTest implements net.fabricmc.fabric.api.gametest.v1.FabricGameTest {')
+                    .replace('@GameTest(template = "empty")', '@GameTest(template = EMPTY_STRUCTURE)')
+        }
+        if (!stateRenderer) line = line.replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+        if (pre21) line = line.replace('variant.width()', 'variant.getWidth() / 16').replace('variant.height()', 'variant.getHeight() / 16')
+        line
+    }
+}
+sourceSets.gametest.java.srcDir portTests
+if (project.hasProperty('clientTest')) {
+    if (project.name != 'neoforge' || mc != '1.21.4') throw new GradleException('Client smoke test requires NeoForge 1.21.4')
+    sourceSets.gametest.java.srcDir rootProject.file('clienttest')
+    neoForge.runs {
+        clientTest {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('build/1.21.4/client-test')
+            jvmArgument '-XX:ActiveProcessorCount=3'
+            jvmArgument '-Xmx2G'
+        }
+    }
+    dependencies {
+        gametestRuntimeOnly("me.shedaniel.cloth:cloth-config-neoforge:${cloth}") { transitive = false }
+    }
+    tasks.named('runClientTest') {
+        doLast {
+            if (!file('build/1.21.4/client-test/logs/latest.log').text.contains('painting vertices and Cloth Config passed')) {
+                throw new GradleException('The client did not finish its checks')
+            }
+        }
+    }
+}

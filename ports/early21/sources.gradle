@@ -1,0 +1,101 @@
+// Keep the placement algorithm, config, optional menus and light blending shared with the current port.
+def loader = project.name
+def singleEntryPoint = loader == 'neoforge' && pre21 && mc != '1.20.6'
+def fml1 = loader == 'neoforge' && mc in ['1.20.2', '1.20.3']
+def generateJava = tasks.register('generateJava', Sync) {
+    inputs.file rootProject.file('sources.gradle')
+    inputs.properties(mc: mc, loader: loader)
+    into layout.buildDirectory.dir('generated/sources')
+    from(new File(repo, 'common/src/main/java')) {
+        exclude '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+    }
+    from(new File(repo, loader + '/src/main/java')) {
+        exclude '**/RotationStorage.java'
+    }
+    from rootProject.file('src')
+    from rootProject.file(stateRenderer ? 'renderstate' : 'immediate')
+    filteringCharset = 'UTF-8'
+    filter { line ->
+        if (line.contains('RotationStorage.register();') || line.contains('import net.minecraft.core.component.DataComponents;') && legacy) return null
+        line = line.replace('decoration.painting.', 'decoration.')
+                .replace('PaintingRotation extends SavedData {', 'PaintingRotation extends WorldRotation {')
+                .replace('painting.setComponent(DataComponents.PAINTING_VARIANT, ', 'painting.setVariant(')
+                .replace(' && !stack.has(DataComponents.PAINTING_VARIANT)', '')
+                .replace('(tag, registry) -> load(tag), null', '(tag, registry) -> load(tag), net.minecraft.util.datafix.DataFixTypes.LEVEL')
+        if (!stateRenderer) line = line.replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+        if (pre21) {
+            // Variants and vertex positions were measured in pixels until 1.21.
+            line = line.replace('painting.getRandom()', 'level.getRandom()')
+                    .replace('variant.width()', 'variant.getWidth() / 16')
+                    .replace('variant.height()', 'variant.getHeight() / 16')
+                    .replace('PaintingLighting.frontLight(x, y,', 'PaintingLighting.frontLight(x / 16, y / 16,')
+                    .replace('.getRegisteredName()', '.unwrapKey().map(k -> k.location().toString()).orElse("")')
+        }
+        if (legacy) {
+            line = line.replace('Lcom/mojang/blaze3d/vertex/PoseStack$Pose;', 'Lorg/joml/Matrix4f;Lorg/joml/Matrix3f;')
+                    .replace('PoseStack.Pose pose, VertexConsumer', 'org.joml.Matrix4f pose, org.joml.Matrix3f normal, VertexConsumer')
+                    .replace('index = 10,', 'index = 11,')
+        }
+        if (mc in ['1.20', '1.20.1']) {
+            if (line.contains('SavedData.Factory<') || line.contains('PaintingRotation::new, (tag')) return null
+            line = line.replace('computeIfAbsent(FACTORY, ID)', 'computeIfAbsent(RotationStorage::load, PaintingRotation::new, ID)')
+        }
+        if (legacy) {
+            line = line.replace(' && !stack.has(DataComponents.ENTITY_DATA)', ' && stack.getTagElement("EntityTag") == null')
+                    .replace('CompoundTag tag, HolderLookup.Provider registry', 'CompoundTag tag')
+                    .replace('(tag, registry) -> load(tag)', 'RotationStorage::load')
+                    .replace('seen.getLast()', 'seen.stream().reduce((a, b) -> b).orElseThrow()')
+        }
+        if (singleEntryPoint) {
+            if (line.startsWith('@Mod(value =')) return null
+            line = line.replace('public PaintingTweaksClient(ModContainer container)', 'public static void register()')
+                    .replace('PaintingTweaksConfig.load(FMLPaths.CONFIGDIR.get());',
+                            'PaintingTweaksConfig.load(FMLPaths.CONFIGDIR.get());\n' +
+                            '        if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {\n' +
+                            '            kris.paintingtweaks.client.PaintingTweaksClient.register();\n        }')
+                    .replace('container.registerExtensionPoint(', 'net.neoforged.fml.ModLoadingContext.get().registerExtensionPoint(')
+            if (legacy) {
+                line = line.replace('net.neoforged.neoforge.client.gui.IConfigScreenFactory', 'net.neoforged.neoforge.client.ConfigScreenHandler.ConfigScreenFactory')
+                        .replace('IConfigScreenFactory.class', 'ConfigScreenFactory.class')
+                        .replace('(mod, parent) -> SettingsScreen.create(parent));', '() -> new ConfigScreenFactory((client, parent) -> SettingsScreen.create(parent)));')
+            } else line = line.replace('(mod, parent) -> SettingsScreen.create(parent));', '() -> (mod, parent) -> SettingsScreen.create(parent));')
+        }
+        return line
+    }
+}
+sourceSets.main.java.srcDir generateJava
+sourceSets.main.resources.srcDir new File(repo, 'common/src/main/resources')
+sourceSets.main.resources.srcDir new File(repo, loader + '/src/main/resources')
+processResources {
+    inputs.file rootProject.file('sources.gradle')
+    inputs.properties(mc: mc, version: project.version, java: jdk, neo: neo ?: '')
+    if (fml1) {
+        from(rootProject.file('pack.mcmeta')) {
+            expand packFormat: mc == '1.20.2' ? 18 : 22
+        }
+    }
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+        filter { it.replace('"~26.3"', '"' + mc + '"').replace('>=25', '>=' + jdk) }
+    }
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: project.version
+        if (legacy) name = 'mods.toml'
+        filter { line ->
+            if (line.trim() == 'modId="cloth_config"') line += '\nversionRange="[0,)"'
+            if (fml1) line = line.replace('type="required"', 'mandatory=true').replace('type="optional"', 'mandatory=false')
+            line.replace('[26.3,26.4)', '[' + mc + ']').replace('[26.3.0.119,26.4)', '[' + neo + ',)')
+        }
+    }
+    filesMatching('krispaintingtweaks.mixins.json') {
+        filter { line ->
+            if (line.contains('PaintingMixinPlugin') || line.contains('StreamingPaintingGeometryMixin')) return null
+            if (fml1 && line.contains('"required": true')) return '  "minVersion": "0.8",\n' + line
+            line.replace('JAVA_25', 'JAVA_' + jdk)
+        }
+    }
+}
+tasks.register('releaseJar', Copy) {
+    from tasks.named(loader == 'fabric' ? 'remapJar' : 'jar')
+    into new File(repo, 'work/early21/releases/' + mc)
+}

@@ -3,9 +3,10 @@
   "id": "krispaintingtweaks",
   "version": "${version}",
   "name": "Kris's painting tweaks",
+  "icon": "assets/krispaintingtweaks/icon.png",
   "description": "Smooth lighting on paintings, a separate shuffle for each player and painting size, and an optional artwork ID in F3.",
   "authors": ["Kristian Benko"],
-  "license": "LicenseRef-All-Rights-Reserved",
+  "license": "All Rights Reserved",
   "environment": "*",
   "entrypoints": {
     "main": ["kris.paintingtweaks.PaintingTweaks"],

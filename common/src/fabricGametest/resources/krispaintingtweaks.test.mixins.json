@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "kris.paintingtweaks.gametest",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["TestThreadStartMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
