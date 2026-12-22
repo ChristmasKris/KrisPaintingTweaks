@@ -14,11 +14,11 @@ Hang a painting, break it and try again. You'll see each design of the same size
 
 Hang maps next to one another in regular item frames. Light fades across the shared edges, even if you rotate individual maps. Maps in your hand, single maps and glow item frames keep their usual lighting.
 
-These 16 maps form one koi pond. Look at the water between the fish. In vanilla, each map has its own shade. With **Smooth map lighting** on, the lantern light fades across the water.
+These 16 maps show a coastline in the Overworld. Look at the water between the two shores. In vanilla, the brightness changes abruptly at each map edge. With **Smooth map lighting** on, the light fades gradually away from the lantern.
 
 | Vanilla lighting | Smooth map lighting |
 | --- | --- |
-| ![Square patches of light divide the water between two koi on a wall of 16 maps](docs/maps-before.png) | ![Lantern light fades smoothly across the same koi pond and lily pads](docs/maps-after.png) |
+| ![Square patches of light divide the water and forest on a wall of 16 Minecraft maps](docs/maps-before.png) | ![Lantern light fades smoothly across the same water and forest](docs/maps-after.png) |
 
 Both lighting options require **Smooth Lighting** in Minecraft's video settings.
 
