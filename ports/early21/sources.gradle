@@ -7,10 +7,19 @@ def generateJava = tasks.register('generateJava', Sync) {
     inputs.properties(mc: mc, loader: loader)
     into layout.buildDirectory.dir('generated/sources')
     from(new File(repo, 'common/src/main/java')) {
-        exclude '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+        exclude '**/MapSurface.java', '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+    }
+    from(new File(repo, 'common/src/main/java')) {
+        include '**/EntityRenderDispatcherMixin.java'
     }
     from(new File(repo, loader + '/src/main/java')) {
         exclude '**/RotationStorage.java'
+    }
+    if (stateRenderer) {
+        from new File(repo, 'ports/maps/state')
+        from(new File(repo, 'common/src/main/java')) {
+            include '**/MapRenderStateMixin.java'
+        }
     }
     from rootProject.file('src')
     from rootProject.file(stateRenderer ? 'renderstate' : 'immediate')
@@ -25,7 +34,8 @@ def generateJava = tasks.register('generateJava', Sync) {
         if (!stateRenderer) line = line.replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
         if (pre21) {
             // Variants and vertex positions were measured in pixels until 1.21.
-            line = line.replace('painting.getRandom()', 'level.getRandom()')
+            line = line.replace(';setLight(I)', ';uv2(I)')
+                    .replace('painting.getRandom()', 'level.getRandom()')
                     .replace('variant.width()', 'variant.getWidth() / 16')
                     .replace('variant.height()', 'variant.getHeight() / 16')
                     .replace('PaintingLighting.frontLight(x, y,', 'PaintingLighting.frontLight(x / 16, y / 16,')
@@ -90,6 +100,7 @@ processResources {
     filesMatching('krispaintingtweaks.mixins.json') {
         filter { line ->
             if (line.contains('PaintingMixinPlugin') || line.contains('StreamingPaintingGeometryMixin')) return null
+            if (!stateRenderer && line.contains('MapRenderStateMixin')) return null
             if (fml1 && line.contains('"required": true')) return '  "minVersion": "0.8",\n' + line
             line.replace('JAVA_25', 'JAVA_' + jdk)
         }

@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev.legacyforge' version '2.0.150'
 }
 
-version = '1.0.0+1.20.1'
+version = '1.1.0+1.20.1'
 group = 'kris.paintingtweaks'
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 ext.repo = file('../..')
@@ -48,7 +48,10 @@ tasks.register('releaseJar', Copy) {
 def adapt = tasks.register('adaptSources', Sync) {
     inputs.file project.buildFile
     from(new File(repo, 'common/src/main/java')) {
-        exclude '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+        exclude '**/MapSurface.java', '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+    }
+    from(new File(repo, 'common/src/main/java')) {
+        include '**/EntityRenderDispatcherMixin.java'
     }
     from new File(shared, 'src')
     from new File(shared, 'immediate')
@@ -62,6 +65,7 @@ def adapt = tasks.register('adaptSources', Sync) {
             .replace('PaintingRotation extends SavedData {', 'PaintingRotation extends WorldRotation {')
             .replace('painting.setComponent(DataComponents.PAINTING_VARIANT, ', 'painting.setVariant(')
             .replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+            .replace(';setLight(I)', ';uv2(I)')
             .replace('painting.getRandom()', 'level.getRandom()')
             .replace('variant.width()', 'variant.getWidth() / 16')
             .replace('variant.height()', 'variant.getHeight() / 16')
@@ -104,7 +108,7 @@ processResources {
     }
     filesMatching('krispaintingtweaks.mixins.json') {
         filter { String line ->
-            if (line.contains('StreamingPaintingGeometryMixin')) return null
+            if (line.contains('StreamingPaintingGeometryMixin') || line.contains('MapRenderStateMixin')) return null
             if (line.contains('PaintingMixinPlugin')) return '  "minVersion": "0.8.5",\n  "refmap": "krispaintingtweaks.refmap.json",'
             line.replace('JAVA_25', 'JAVA_17')
         }

@@ -3,6 +3,8 @@
   "config.krispaintingtweaks.general": "Paintings",
   "config.krispaintingtweaks.lighting": "Smooth painting lighting",
   "config.krispaintingtweaks.lighting.tooltip": "Blend light across large paintings. Requires Smooth Lighting in your video settings.",
+  "config.krispaintingtweaks.mapLighting": "Smooth map lighting",
+  "config.krispaintingtweaks.mapLighting.tooltip": "Blend light across neighboring maps in regular item frames. Requires Smooth Lighting in your video settings.",
   "config.krispaintingtweaks.placement": "Non-repeating painting placement",
   "config.krispaintingtweaks.placement.tooltip": "See each painting of a given size once per cycle. Applies to worlds you host. Remote servers control their own setting.",
   "config.krispaintingtweaks.id": "Show painting ID in F3",

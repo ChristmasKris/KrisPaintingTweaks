@@ -5,6 +5,10 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": ["PaintingPlacementMixin"],
   "client": [
+    "client.EntityRenderDispatcherMixin",
+    "client.ItemFrameRendererMixin",
+    "client.MapRenderStateMixin",
+    "client.MapRendererMixin",
     "client.PaintingRendererMixin",
     "client.StreamingPaintingGeometryMixin",
     "client.DebugScreenOverlayMixin"

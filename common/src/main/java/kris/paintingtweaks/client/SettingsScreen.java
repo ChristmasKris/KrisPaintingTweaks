@@ -20,6 +20,10 @@ final class SettingsScreen {
                 .setDefaultValue(defaults.smoothLighting)
                 .setTooltip(Component.translatable(KEY + "lighting.tooltip"))
                 .setSaveConsumer(value -> config.smoothLighting = value).build());
+        category.addEntry(entries.startBooleanToggle(Component.translatable(KEY + "mapLighting"), config.smoothMapLighting)
+                .setDefaultValue(defaults.smoothMapLighting)
+                .setTooltip(Component.translatable(KEY + "mapLighting.tooltip"))
+                .setSaveConsumer(value -> config.smoothMapLighting = value).build());
         category.addEntry(entries.startBooleanToggle(Component.translatable(KEY + "placement"), config.nonRepeatingPlacement)
                 .setDefaultValue(defaults.nonRepeatingPlacement)
                 .setTooltip(Component.translatable(KEY + "placement.tooltip"))

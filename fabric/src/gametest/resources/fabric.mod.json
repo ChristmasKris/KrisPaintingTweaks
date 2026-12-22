@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "krispaintingtweaks-test",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Painting Tweaks isolated tests",
   "environment": "*",
   "entrypoints": {
     "server": ["kris.paintingtweaks.PaintingServerTest"],
-    "fabric-client-gametest": ["kris.paintingtweaks.PaintingGameTest"],
+    "fabric-client-gametest": ["kris.paintingtweaks.PaintingGameTest", "kris.paintingtweaks.MapLightingGameTest"],
     "fabric-gametest": ["kris.paintingtweaks.PaintingServerTest"]
   },
   "depends": { "krispaintingtweaks": "*" }

@@ -27,7 +27,7 @@ ext.jdk = legacy ? 17 : 21
 subprojects {
     apply plugin: 'java-library'
     group = 'kris.paintingtweaks'
-    version = '1.0.0+' + mc
+    version = '1.1.0+' + mc
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory = file("build/${mc}")
     java.toolchain.languageVersion = JavaLanguageVersion.of(21)

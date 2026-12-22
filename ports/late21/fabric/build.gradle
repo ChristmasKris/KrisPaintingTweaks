@@ -13,29 +13,80 @@ dependencies {
 
 releaseJar { from remapJar }
 
+// Opt in to the full, isolated client checks on both sides of the 1.21.9 renderer change.
+def clientChecks = project.hasProperty('clientChecks')
 fabricApi {
     configureTests {
         createSourceSet = true
         modId = 'krispaintingtweaks-test'
         enableGameTests = true
+        enableClientGameTests = clientChecks
     }
 }
 loom.runs.gameTest.runDir project.relativePath(new File(work, 'fabric/server'))
 
+if (clientChecks) {
+    loom.runs.clientGameTest.runDir project.relativePath(new File(work, 'fabric/client'))
+    sourceSets.gametest.java.srcDir new File(repo, 'common/src/fabricGametest/java')
+    sourceSets.gametest.resources.srcDir new File(repo, 'common/src/fabricGametest/resources')
+    processGametestResources {
+        inputs.property 'clientChecks', true
+        filesMatching('krispaintingtweaks.test.mixins.json') {
+            filter { it.replace('JAVA_25', 'JAVA_21') }
+        }
+        filesMatching('fabric.mod.json') {
+            filter { it.replace('"entrypoints": {', '''"mixins": ["krispaintingtweaks.test.mixins.json"],
+  "entrypoints": {
+    "fabric-client-gametest": ["kris.paintingtweaks.PaintingGameTest", "kris.paintingtweaks.MapLightingGameTest"],''') }
+        }
+    }
+}
+
 def tests = tasks.register('prepareTests', Sync) {
+    inputs.file project.buildFile
+    inputs.property 'clientChecks', clientChecks
     inputs.property 'release', mcVersion
     into layout.buildDirectory.dir('generated/sources/serverTest')
-    from(new File(repo, 'fabric/src/gametest/java')) { include '**/PaintingRotationTest.java' }
+    from(new File(repo, 'fabric/src/gametest/java')) {
+        include '**/PaintingRotationTest.java'
+        if (clientChecks) include '**/PaintingGameTest.java', '**/MapLightingGameTest.java'
+    }
     boolean lanBlock = false
     filter { String line ->
-        // The integrated-server LAN simulation is specific to 26.x. This task
-        // always runs two fake players on the headless GameTest server.
+        // The LAN simulation uses the 26.x server API. Check owner and guest isolation directly on 1.21.
         if (line.contains('if (!server.isSingleplayer())')) {
             lanBlock = true
             return '        checkIsolation(owner, guest);'
         }
         if (line == '    }') lanBlock = false
         if (lanBlock) return null
+        if (clientChecks) {
+            // The NeoForge client test checks mesh vertices. This suite compares rendered pixels.
+            if (line.contains('PaintingLightingTest::verify')) return null
+            // Let the initial sky light packets arrive before building a windowless test room.
+            if (line.contains('var server = world.getServer();')) {
+                return '        world.getClientWorld().waitForChunksRender();\n' + line
+            }
+            if (line.contains('var neighbors = new ArrayList<ItemFrame>();')) {
+                return '''        context.waitFor(c -> c.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
+                c.player.blockPosition().offset(1, 3, 4)) >= 13 && c.level.getBrightness(net.minecraft.world.level.LightLayer.SKY,
+                c.player.blockPosition().offset(4, 0, 4)) == 0);
+''' + line
+            }
+            line = line.replace('c.gui.hud.isHidden()', 'c.options.hideGui')
+                    .replace('world.getConnection()', 'world.getClientWorld()')
+            if (patch < 11) {
+                // F1 and F3 lack key mappings before 1.21.11. The F3 action changed in 1.21.9.
+                def toggleHud = 'context.runOnClient(c -> c.options.hideGui = !c.options.hideGui)'
+                def toggleDebug = patch < 9 ? 'context.runOnClient(c -> c.getDebugOverlay().toggleOverlay())' :
+                        'context.runOnClient(c -> c.debugEntries.toggleF3Visible())'
+                line = line.replace('context.getInput().pressKey(options -> options.keyToggleGui)', toggleHud)
+                        .replace('context.getInput().pressKey(o -> o.keyToggleGui)', toggleHud)
+                        .replace('context.getInput().pressKey(options -> options.keyDebugOverlay)', toggleDebug)
+                        .replace('c.debugEntries.isOverlayVisible()', patch < 9 ?
+                                'c.getDebugOverlay().showDebugScreen()' : 'c.debugEntries.isF3Visible()')
+            }
+        }
         line = line.replace('EntityTypes', 'EntityType')
         if (patch < 11) line = line.replace('Identifier', 'ResourceLocation').replace('decoration.painting.', 'decoration.')
         if (patch == 5) line = line.replace('.level()', '.serverLevel()')

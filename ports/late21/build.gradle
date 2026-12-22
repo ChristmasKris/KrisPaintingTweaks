@@ -17,7 +17,7 @@ ext.repo = file('../..')
 ext.work = file("../../work/late21/$mcVersion")
 subprojects {
     apply plugin: 'java-library'
-    version = "1.0.0+$mcVersion"
+    version = "1.1.0+$mcVersion"
     group = 'kris.paintingtweaks'
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory.set(new File(work, "$name/build"))
@@ -36,6 +36,7 @@ subprojects {
     // package moves and the 1.21.9 changes to the renderer and debug overlay.
     def shared = tasks.register('prepareSources', Sync) {
         inputs.property 'release', mcVersion
+        inputs.file rootProject.buildFile
         def identifier = patch < 11 ? 'ResourceLocation' : 'Identifier'
         // Before the 1.21.9 renderer rewrite, More Culling emitted vertices
         // in a cancellable callback instead of a deferred mesh submission.
@@ -46,18 +47,22 @@ subprojects {
         from(new File(repo, 'common/src/main/java')) {
             exclude '**/PaintingMixinPlugin.java', '**/StreamingPaintingGeometryMixin.java'
             exclude '**/DebugScreenOverlayMixin.java'
+            if (patch < 9) exclude '**/ItemFrameRendererMixin.java', '**/MapRendererMixin.java', '**/MapSurface.java'
         }
         if (patch >= 9) from rootProject.file('since9')
+        else from new File(repo, 'ports/maps/state')
         from(new File(repo, "${project.name}/src/main/java")) { exclude '**/RotationStorage.java' }
         filter { String line ->
             line = line.replace('RotationStorage.register();', '')
                     .replace('client.gui.hud.isHidden()', 'client.options.hideGui')
+                    .replace('{"render", "submit"}', '"render"')
                     .replace('key.identifier().toShortString()', 'key.identifier().toString().replaceFirst("^minecraft:", "")')
                     .replace('Identifier', identifier)
                     .replace('private static int krispaintingtweaks$frontLight', 'private int krispaintingtweaks$frontLight')
             if (patch < 11) {
                 line = line.replace('decoration.painting.', 'decoration.')
                         .replace('key.identifier()', 'key.location()')
+                        .replace('renderer/rendertype/RenderType;', 'renderer/RenderType;')
                 if (patch >= 9) line = line.replace('isOverlayVisible()', 'isF3Visible()')
             }
             if (patch < 9) {

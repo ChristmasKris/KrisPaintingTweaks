@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_ID = 'krispaintingtweaks'
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 RELEASES = ROOT / 'build' / 'releases' / VERSION
 WRAPPER = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
 FAMILIES = {
@@ -74,6 +74,15 @@ def validate(path, mc, loader):
         require(not any(name.endswith(('.java', 'Test.class', 'TestThreadStartMixin.class')) or
                         '/gametest/' in name for name in names), 'Tests or sources in release')
         mixins = json.loads(jar.read(f'{MOD_ID}.mixins.json'))
+        require({'client.EntityRenderDispatcherMixin', 'client.ItemFrameRendererMixin',
+                 'client.MapRendererMixin'} <= set(mixins['client']),
+                'Missing map lighting mixins')
+        require('kris/paintingtweaks/client/MapLighting.class' in names, 'Missing map lighting')
+        require('kris/paintingtweaks/client/MapLightCache.class' in names, 'Missing map lighting cache')
+        config = jar.read('kris/paintingtweaks/config/PaintingTweaksConfig.class')
+        lang = json.loads(jar.read(f'assets/{MOD_ID}/lang/en_us.json'))
+        require(b'smoothMapLighting' in config and lang.get(f'config.{MOD_ID}.mapLighting') == 'Smooth map lighting',
+                'Missing map lighting setting')
         for mixin in mixins['mixins'] + mixins['client']:
             name = (mixins['package'] + '.' + mixin).replace('.', '/') + '.class'
             require(name in names, f'Missing {mixin}')
@@ -132,7 +141,11 @@ def main():
                 build(mc, loader, family)
             source = source_file(mc, loader, family, args.collect)
             digest = validate(source, mc, loader)
-            destination = RELEASES / mc / source.name
+            # The two 26.4 releases use the Fabric label on Modrinth.
+            name = source.name
+            if mc.startswith('26.4') and loader == 'fabric':
+                name = name.replace('Fabric-Quilt', 'Fabric')
+            destination = RELEASES / mc / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
             require(hashlib.sha256(destination.read_bytes()).hexdigest() == digest, 'Copy failed')

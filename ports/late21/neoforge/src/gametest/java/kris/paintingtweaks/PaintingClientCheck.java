@@ -2,11 +2,14 @@ package kris.paintingtweaks;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import kris.paintingtweaks.client.MapLighting;
 import kris.paintingtweaks.config.PaintingTweaksConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.PaintingRenderer;
 import net.minecraft.client.renderer.entity.state.PaintingRenderState;
+import net.minecraft.client.renderer.state.MapRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
@@ -43,6 +46,8 @@ public final class PaintingClientCheck {
             PaintingTweaksConfig.get().smoothLighting = false;
             check(renderer, client, false);
             LoggerFactory.getLogger("krispaintingtweaks-tests").info("Verified all 48 painting vertex lights");
+            checkMaps(client);
+            LoggerFactory.getLogger("krispaintingtweaks-tests").info("Verified framed and held map lighting");
             if (Boolean.getBoolean("krispaintingtweaks.compat")) {
                 for (String mod : List.of("sodium", "iris", "moreculling", "cloth_config")) {
                     if (!ModList.get().isLoaded(mod)) throw new AssertionError("Missing test mod " + mod);
@@ -53,6 +58,43 @@ public final class PaintingClientCheck {
             throw new AssertionError("Cannot access the Minecraft painting renderer", e);
         } finally {
             client.stop();
+        }
+    }
+
+    private static void checkMaps(Minecraft client) throws ReflectiveOperationException {
+        var renderer = client.getMapRenderer();
+        var state = new MapRenderState();
+        state.texture = TextureAtlas.LOCATION_BLOCKS;
+        var access = (MapLighting.Access) state;
+        var pose = new PoseStack();
+        var lights = new ArrayList<Integer>();
+        var buffer = (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
+                new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("setLight")) lights.add((Integer) args[0]);
+                    return proxy;
+                });
+
+        // The third argument changed from a buffer source to a geometry collector in 1.21.9.
+        var render = Arrays.stream(renderer.getClass().getMethods())
+                .filter(m -> m.getName().equals("render") && m.getParameterCount() == 5
+                        && m.getParameterTypes()[0] == MapRenderState.class).findFirst().orElseThrow();
+        var type = render.getParameterTypes()[2];
+        var target = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
+            if (method.getName().equals("getBuffer")) return buffer;
+            if (method.getName().equals("submitCustomGeometry")) {
+                method.getParameterTypes()[2].getMethod("render", PoseStack.Pose.class, VertexConsumer.class)
+                        .invoke(args[2], pose.last(), buffer);
+            }
+            return null;
+        });
+
+        access.krispaintingtweaks$setLighting(new MapLighting(16, 32, 48, 64));
+        render.invoke(renderer, state, pose, target, true, 80);
+        render.invoke(renderer, state, pose, target, false, 80);
+        access.krispaintingtweaks$setLighting(null);
+        render.invoke(renderer, state, pose, target, true, 96);
+        if (!lights.equals(List.of(16, 32, 48, 64, 80, 80, 80, 80, 96, 96, 96, 96))) {
+            throw new AssertionError("Unexpected map lights " + lights);
         }
     }
 

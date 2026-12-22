@@ -22,6 +22,7 @@ final class PaintingLightingTest {
     private static final int MIDDLE = LightCoordsUtil.pack(8, 8);
 
     static void verify(Minecraft client) {
+        kris.paintingtweaks.client.MapLightingTest.verify();
         PaintingTweaksConfig config = PaintingTweaksConfig.get();
         var smoothLighting = client.options.ambientOcclusion();
         boolean previousLighting = smoothLighting.get();

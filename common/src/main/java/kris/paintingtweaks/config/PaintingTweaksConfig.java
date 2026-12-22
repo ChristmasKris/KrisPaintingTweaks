@@ -19,6 +19,7 @@ public final class PaintingTweaksConfig {
     private static PaintingTweaksConfig instance = new PaintingTweaksConfig();
 
     public boolean smoothLighting = true;
+    public boolean smoothMapLighting = true;
     // The integrated server can read this while the host changes the setting.
     public volatile boolean nonRepeatingPlacement = true;
     public boolean showPaintingId = false;
