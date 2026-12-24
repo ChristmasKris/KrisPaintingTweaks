@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_ID = 'krispaintingtweaks'
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 RELEASES = ROOT / 'build' / 'releases' / VERSION
 WRAPPER = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
 FAMILIES = {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "krispaintingtweaks-test",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "name": "Painting Tweaks isolated tests",
   "environment": "*",
   "entrypoints": {

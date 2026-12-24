@@ -28,8 +28,8 @@ Choose **one** file for your loader and exact Minecraft release. The same file w
 
 | Loader | File | Required library |
 | --- | --- | --- |
-| Fabric or Quilt | `KrisPaintingTweaks-Fabric-Quilt-1.1.0+<mc>.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) through 26.3 |
-| NeoForge | `KrisPaintingTweaks-NeoForge-1.1.0+<mc>.jar` | None |
+| Fabric or Quilt | `KrisPaintingTweaks-Fabric-Quilt-1.1.1+<mc>.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) through 26.3 |
+| NeoForge | `KrisPaintingTweaks-NeoForge-1.1.1+<mc>.jar` | None |
 
 Fabric files for 26.4 and 26.4.1 use the shorter `Fabric` label. The part after `+` is your Minecraft version, for example `+1.21.5`. NeoForge support starts at 1.20.1. Some Minecraft releases only have beta NeoForge builds.
 

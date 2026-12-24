@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev.legacyforge' version '2.0.150'
 }
 
-version = '1.1.0+1.20.1'
+version = '1.1.1+1.20.1'
 group = 'kris.paintingtweaks'
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 ext.repo = file('../..')
