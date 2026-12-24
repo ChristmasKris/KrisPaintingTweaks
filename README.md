@@ -28,8 +28,6 @@ Hang a painting, break it and place it again. In a 1×1 space, you'll see all th
 
 Your progress is saved with the world, separately for each painting size. Friends can decorate the same wall without advancing your cycle. Failed placements and items with a fixed design leave your cycle untouched.
 
-**Kris's painting tweaks** is fully compatible with placeable paintings from [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com). Custom sizes work with the preview and placement cycle. For example, 5×2 and 2×5 designs have separate cycles. On a dedicated server, client-only exports need a matching data pack to register those paintings as placeable.
-
 ## New in 1.2.0
 
 All six options start **off**. Enable them individually in settings.
@@ -46,6 +44,14 @@ All six options start **off**. Enable them individually in settings.
 The **3D** preview matches a painting's thickness. Choose **Wall surface** for a flat preview. Adjust colors, opacity, line width and the size label. Multiple outlines mean several shapes fit the same area.
 
 **Show painting ID in F3** works independently of dimensions. The painting above is `pointer`. Servers with reduced debug information hide these details.
+
+## Compatibility
+
+During 1.2.0 development, we tested **Sodium**, **Iris** and **More Culling** together on several Minecraft versions.
+
+**Shader packs** can change how lighting looks. We tested Iris with shaders turned off, so compatibility with individual packs is unverified.
+
+**Kris's painting tweaks** is fully compatible with placeable paintings from [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com). Custom sizes work with the preview and placement cycle. For example, 5×2 and 2×5 designs have separate cycles. On a dedicated server, client-only exports need a matching data pack to register those paintings as placeable.
 
 ## Installation
 
