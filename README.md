@@ -47,9 +47,9 @@ The **3D** preview matches a painting's thickness. Choose **Wall surface** for a
 
 ## Compatibility
 
-During 1.2.0 development, we tested **Sodium**, **Iris** and **More Culling** together on several Minecraft versions.
+During 1.2.0 development, I tested **Sodium**, **Iris** and **More Culling** together on several Minecraft versions.
 
-**Shader packs** can change how lighting looks. We tested Iris with shaders turned off, so compatibility with individual packs is unverified.
+**Shader packs** can change how lighting looks. I tested Iris with shaders turned off, so compatibility with individual packs is unverified.
 
 **Kris's painting tweaks** is fully compatible with placeable paintings from [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com). Custom sizes work with the preview and placement cycle. For example, 5×2 and 2×5 designs have separate cycles. On a dedicated server, client-only exports need a matching data pack to register those paintings as placeable.
 
