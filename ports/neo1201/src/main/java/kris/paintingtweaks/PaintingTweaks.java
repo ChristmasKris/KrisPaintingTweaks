@@ -15,6 +15,7 @@ public final class PaintingTweaks {
 
     public PaintingTweaks() {
         PaintingTweaksConfig.load(FMLPaths.CONFIGDIR.get());
+        ActionNetwork.register();
         if (FMLEnvironment.dist == Dist.CLIENT) PaintingTweaksClient.register();
         MinecraftForge.EVENT_BUS.addListener(PaintingTweaks::onDatapackSync);
     }

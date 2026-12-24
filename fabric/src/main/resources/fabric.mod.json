@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "Kris's painting tweaks",
   "icon": "assets/krispaintingtweaks/icon.png",
-  "description": "Smooth lighting on paintings, a separate shuffle for each player and painting size, and an optional artwork ID in F3.",
+  "description": "Light blends smoothly across large paintings and map walls. When you place paintings of the same size, you'll see every design before one repeats.\\n\\nOptional tools let you preview what fits, swap designs in place, keep or repeat a favorite, and see painting and map details in F3.",
   "authors": ["Kristian Benko"],
   "license": "All Rights Reserved",
   "environment": "*",

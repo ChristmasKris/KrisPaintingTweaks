@@ -55,6 +55,7 @@ def tests = tasks.register('prepareTests', Sync) {
         line.replace('net.neoforged.neoforge.', 'net.minecraftforge.')
             .replace('System.out.println(', 'org.slf4j.LoggerFactory.getLogger(PaintingTweaks.MOD_ID).info(')
             .replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+            .replace('painting.hurtServer(level, ', 'painting.hurt(')
             .replace('variant.width()', 'variant.getWidth() / 16')
             .replace('variant.height()', 'variant.getHeight() / 16')
     }

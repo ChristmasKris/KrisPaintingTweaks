@@ -1,6 +1,6 @@
 # Minecraft Java 1.21.5 to 1.21.11
 
-These ports share the main painting rotation, lighting, configuration and resource files. Gradle adapts the mapped names for 1.21.x, the older debug overlay and the renderer change in 1.21.9. Both loaders save the per-player history in the overworld's `data/krispaintingtweaks_painting_rotation.dat`.
+These ports share the painting actions, placement preview, lighting, debug information, settings and resources with 26.3. Gradle adapts the newer APIs for each release. The preview uses the vanilla wide-line shader through 1.21.10 and per-vertex widths on 1.21.11. Both loaders save the per-player history in the overworld's `data/krispaintingtweaks_painting_rotation.dat`.
 
 Run the repository's Gradle wrapper with JDK 21 installed. From the repository root in PowerShell, select one exact release.
 
@@ -10,7 +10,13 @@ Run the repository's Gradle wrapper with JDK 21 installed. From the repository r
 
 The two production JARs go to `work/late21/releases/<minecraft-version>/`. The Fabric file is also used on Quilt. For a single loader, add `-Ploader=fabric` or `-Ploader=neoforge` and omit the other loader's test task.
 
-The server checks use isolated GameTest worlds. An additional renderer check opens a temporary NeoForge client, verifies the lights emitted by both tiles with smoothing on and off, then exits.
+The server tests cover permissions, per-player history, in-place changes, preservation, repeat placement and vanilla item drops. To check the overlays and interactions in an isolated Fabric world, run the client suite. It tests the default sneak gestures and rebound keys, compares screenshots with valid and blocked previews, checks the F3 lines and verifies lighting on paintings and maps.
+
+```powershell
+.\gradlew.bat -p ports/late21 "-Pmc=1.21.5" -Ploader=fabric -PclientChecks :fabric:runClientGameTest
+```
+
+The NeoForge client test verifies all six keybindings, painting vertex light and framed and held map lighting, then exits.
 
 ```powershell
 .\gradlew.bat -p ports/late21 "-Pmc=1.21.5" -Ploader=neoforge :neoforge:runClientCheck

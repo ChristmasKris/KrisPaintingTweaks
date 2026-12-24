@@ -7,6 +7,7 @@ repositories {
 }
 
 sourceSets { gametest }
+sourceSets.gametest.java.srcDirs rootProject.file('common/src/mc26_3/gametest'), 'src/mc26_3/gametest'
 sourceSets.gametest.java.srcDir rootProject.file('common/src/gametest/java')
 
 neoForge {

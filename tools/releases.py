@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_ID = 'krispaintingtweaks'
-VERSION = '1.1.1'
+VERSION = '1.2.0'
 RELEASES = ROOT / 'build' / 'releases' / VERSION
 WRAPPER = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
 FAMILIES = {
@@ -83,6 +83,23 @@ def validate(path, mc, loader):
         lang = json.loads(jar.read(f'assets/{MOD_ID}/lang/en_us.json'))
         require(b'smoothMapLighting' in config and lang.get(f'config.{MOD_ID}.mapLighting') == 'Smooth map lighting',
                 'Missing map lighting setting')
+        require({'PaintingPlacementMixin', 'PaintingInteractionMixin', 'PaintingDamageMixin',
+                 'PaintingDropMixin'} <= set(mixins['mixins']), 'Missing painting interaction mixins')
+        if java17 and loader == 'neoforge':
+            require('kris/paintingtweaks/client/PreviewLabel.class' in names, 'Missing HUD event listener')
+        else:
+            require('client.PreviewLabelMixin' in mixins['client'], 'Missing preview label')
+        require({'client.PlacementPreviewMixin', 'client.ActionInputMixin',
+                 'client.ActionUseMixin', 'client.DebugScreenOverlayMixin'} <= set(mixins['client']),
+                'Missing preview, input or debug mixins')
+        for cls in ('ActionNetwork', 'ActionPacket', 'PlayerActions', 'client/ActionClient', 'client/TweakKeys',
+                    'client/SettingsScreen', 'client/PlacementPreview', 'client/PreviewShape', 'client/PreviewSizes'):
+            require(f'kris/paintingtweaks/{cls}.class' in names, f'Missing {cls}')
+        for field in ('cyclePaintings', 'preservePainting', 'repeatPainting', 'showPaintingDimensions',
+                      'showFramedMapInfo', 'placementPreview', 'preview3D'):
+            require(field.encode() in config, f'Missing setting {field}')
+        for key in ('cycle', 'preserve', 'repeat', 'dimensions', 'maps', 'preview'):
+            require(lang.get(f'key.{MOD_ID}.{key}'), f'Missing key name {key}')
         for mixin in mixins['mixins'] + mixins['client']:
             name = (mixins['package'] + '.' + mixin).replace('.', '/') + '.class'
             require(name in names, f'Missing {mixin}')
@@ -99,6 +116,14 @@ def validate(path, mc, loader):
             require(data['depends']['minecraft'] in ([mc, '~26.3'] if mc == '26.3' else [mc]),
                     'Incorrect Fabric game requirement')
             require(('fabric-api' in data['depends']) == (not mc.startswith('26.4')), 'Incorrect API requirement')
+            if mc.startswith('26.4'):
+                require({'ActionCodecMixin', 'ActionJoinMixin', 'ServerActionPacketMixin'} <= set(mixins['mixins'])
+                        and {'client.ActionKeysMixin', 'client.ClientActionPacketMixin'} <= set(mixins['client']),
+                        'Missing standalone networking or keys')
+            else:
+                require('kris.paintingtweaks.ActionNetwork' in data['entrypoints']['main'] and
+                        'kris.paintingtweaks.client.ActionClient' in data['entrypoints']['client'],
+                        'Missing Fabric networking or client entrypoint')
             if mc.startswith('1.'):
                 require(b'net/minecraft/class_' in jar.read('kris/paintingtweaks/PaintingRotation.class'),
                         'Development JAR supplied instead of a remapped Fabric JAR')
@@ -128,6 +153,7 @@ def main():
     unknown = set(versions) - TARGETS.keys()
     if unknown:
         parser.error(f'Unknown releases: {sorted(unknown)}')
+    sums = []
     for mc in versions:
         for loader in ([args.loader] if args.loader else ['fabric', 'neoforge']):
             if loader == 'neoforge' and mc == '1.20':
@@ -149,7 +175,10 @@ def main():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
             require(hashlib.sha256(destination.read_bytes()).hexdigest() == digest, 'Copy failed')
+            sums.append(f'{digest}  {mc}/{name}\n')
             print(digest, destination.relative_to(ROOT), flush=True)
+    if args.all and not args.loader:
+        (RELEASES / 'SHA256SUMS.txt').write_text(''.join(sums), encoding='ascii', newline='\n')
 
 
 if __name__ == '__main__':

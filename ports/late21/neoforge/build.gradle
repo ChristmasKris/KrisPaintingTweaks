@@ -45,6 +45,9 @@ def tests = tasks.register('prepareTests', Sync) {
     filter { String line ->
         line = line.replace('EntityTypes', 'EntityType')
                 .replace('test.assertTrue(', 'check(')
+                .replace('test.succeed();', '''ActionTest.verify(FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ActionsOne")),
+                FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ActionsTwo")), wall);
+        test.succeed();''')
                 .replace('public final class PaintingServerTest {', '''public final class PaintingServerTest {
     private static void check(boolean ok, String message) {
         if (!ok) throw new AssertionError(message);

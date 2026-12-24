@@ -3,10 +3,15 @@ plugins {
     id 'net.neoforged.moddev.legacyforge' version '2.0.150'
 }
 
-version = '1.1.1+1.20.1'
+version = '1.2.0+1.20.1'
 group = 'kris.paintingtweaks'
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 ext.repo = file('../..')
+ext.mc = '1.20.1'
+ext.legacy = true
+ext.stateRenderer = false
+ext.pre21 = true
+ext.jdk = 17
 ext.shared = file('../early21')
 apply from: new File(repo, 'gradle/archive-name.gradle')
 
@@ -48,7 +53,7 @@ tasks.register('releaseJar', Copy) {
 def adapt = tasks.register('adaptSources', Sync) {
     inputs.file project.buildFile
     from(new File(repo, 'common/src/main/java')) {
-        exclude '**/MapSurface.java', '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+        exclude '**/PaintingRotation.java', '**/PaintingTweaksConfig.java', '**/SettingsScreen.java', '**/PaintingPlacementMixin.java', '**/MapSurface.java', '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
     }
     from(new File(repo, 'common/src/main/java')) {
         include '**/EntityRenderDispatcherMixin.java'
@@ -87,7 +92,14 @@ def adapt = tasks.register('adaptSources', Sync) {
     }
 }
 sourceSets.main.java.srcDir adapt
-sourceSets.main.resources.srcDir new File(repo, 'common/src/main/resources')
+processResources.from(new File(repo, 'common/src/main/resources')) {
+    exclude '**/en_us.json', 'krispaintingtweaks.mixins.json'
+}
+processResources.from(new File(repo, 'common/src/mc26_3/resources')) {
+    filesMatching('**/en_us.json') {
+        filter { it.replace('key.category.krispaintingtweaks.decorating', 'key.categories.krispaintingtweaks') }
+    }
+}
 sourceSets.main.resources.srcDir new File(repo, 'neoforge/src/main/resources')
 processResources {
     inputs.property 'version', project.version
@@ -108,7 +120,7 @@ processResources {
     }
     filesMatching('krispaintingtweaks.mixins.json') {
         filter { String line ->
-            if (line.contains('StreamingPaintingGeometryMixin') || line.contains('MapRenderStateMixin')) return null
+            if (line.contains('StreamingPaintingGeometryMixin') || line.contains('MapRenderStateMixin') || line.contains('PreviewLabelMixin')) return null
             if (line.contains('PaintingMixinPlugin')) return '  "minVersion": "0.8.5",\n  "refmap": "krispaintingtweaks.refmap.json",'
             line.replace('JAVA_25', 'JAVA_17')
         }
@@ -116,3 +128,6 @@ processResources {
 }
 
 if (project.hasProperty('gameTests')) apply from: file('gametest.gradle')
+
+apply from: new File(shared, 'decorating.gradle')
+apply from: new File(shared, 'network.gradle')

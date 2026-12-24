@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "package": "kris.paintingtweaks.mixin",
+  "plugin": "kris.paintingtweaks.mixin.PaintingMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "PaintingPlacementMixin",
+    "PaintingInteractionMixin",
+    "PaintingDropMixin",
+    "PaintingDamageMixin"
+  ],
+  "client": [
+    "client.EntityRenderDispatcherMixin",
+    "client.ItemFrameRendererMixin",
+    "client.MapRenderStateMixin",
+    "client.MapRendererMixin",
+    "client.PaintingRendererMixin",
+    "client.StreamingPaintingGeometryMixin",
+    "client.DebugScreenOverlayMixin",
+    "client.NamedTagAccessor",
+    "client.PlacementPreviewMixin",
+    "client.PreviewLabelMixin",
+    "client.ActionInputMixin",
+    "client.ActionUseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

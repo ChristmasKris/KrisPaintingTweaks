@@ -15,9 +15,10 @@ ext.patch = mcVersion.tokenize('.').last().toInteger()
 ext.cfg = versions[mcVersion]
 ext.repo = file('../..')
 ext.work = file("../../work/late21/$mcVersion")
+apply from: file('preview.gradle')
 subprojects {
     apply plugin: 'java-library'
-    version = "1.1.1+$mcVersion"
+    version = "1.2.0+$mcVersion"
     group = 'kris.paintingtweaks'
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory.set(new File(work, "$name/build"))
@@ -30,13 +31,14 @@ subprojects {
         jvmArgs '-XX:ActiveProcessorCount=4'
     }
     repositories { maven { url = 'https://maven.shedaniel.me/' } }
+    dependencies { compileOnly "me.shedaniel.cloth:basic-math:0.6.1" }
     jar { from new File(repo, 'LICENSE') }
 
     // Keep the gameplay logic in the main source tree. These changes bridge
     // package moves and the 1.21.9 changes to the renderer and debug overlay.
     def shared = tasks.register('prepareSources', Sync) {
         inputs.property 'release', mcVersion
-        inputs.file rootProject.buildFile
+        inputs.files rootProject.buildFile, rootProject.file("preview.gradle")
         def identifier = patch < 11 ? 'ResourceLocation' : 'Identifier'
         // Before the 1.21.9 renderer rewrite, More Culling emitted vertices
         // in a cancellable callback instead of a deferred mesh submission.
@@ -46,9 +48,17 @@ subprojects {
         into layout.buildDirectory.dir('generated/sources/port')
         from(new File(repo, 'common/src/main/java')) {
             exclude '**/PaintingMixinPlugin.java', '**/StreamingPaintingGeometryMixin.java'
-            exclude '**/DebugScreenOverlayMixin.java'
+            exclude '**/DebugScreenOverlayMixin.java', '**/PaintingPlacementMixin.java', '**/PaintingRotation.java',
+                    '**/PaintingIdOverlay.java', '**/SettingsScreen.java', '**/PaintingTweaksConfig.java'
             if (patch < 9) exclude '**/ItemFrameRendererMixin.java', '**/MapRendererMixin.java', '**/MapSurface.java'
         }
+        from(new File(repo, 'common/src/mc26_3/java')) {
+            exclude '**/PaintingDrops.java', '**/PaintingDropMixin.java', '**/DebugScreenOverlayMixin.java',
+                    '**/PlacementPreviewMixin.java', '**/PreviewLabelMixin.java'
+        }
+        from(new File(repo, "${project.name}/src/mc26_3/java"))
+        from rootProject.file('versions')
+        from rootProject.file(patch == 11 ? 'lines11' : 'lines5')
         if (patch >= 9) from rootProject.file('since9')
         else from new File(repo, 'ports/maps/state')
         from(new File(repo, "${project.name}/src/main/java")) { exclude '**/RotationStorage.java' }
@@ -72,25 +82,70 @@ subprojects {
                 // Loom's official mappings keep intermediary names for lambdas.
                 line = line.replace('lambda$renderPainting$0', 'method_72990')
             }
+            // Older clients sent the general interact packet after interactAt returned PASS.
+            line = line.replace('EntityTypes', 'EntityType')
+                    .replace('client.gui.hud.getGuiTicks()', 'client.gui.getGuiTicks()')
+                    .replace('client.gui.screen()', 'client.screen')
+                    .replace('mc.gui.screen()', 'mc.screen')
+                    .replace('client.gui.overlay()', 'client.getOverlay()')
+                    .replace('client.gameRenderer.mainCamera().position()', 'client.gameRenderer.getMainCamera().' + (patch == 11 ? 'position()' : 'getPosition()'))
+                    .replace('other.matches(code)', 'other.saveString().equals(code.getName())')
+                    .replace('player.sendOverlayMessage(Component.literal(painting.getVariant().getRegisteredName()));',
+                            'player.displayClientMessage(Component.literal(painting.getVariant().getRegisteredName()), true);')
+                    .replace('EntityHitResult hit, InteractionHand hand', 'InteractionHand hand')
+                    .replace('Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;', 'Lnet/minecraft/world/InteractionHand;')
+                    .replace('Vec3 point, Operation<InteractionResult>', 'Operation<InteractionResult>')
+                    .replace('original.call(entity, player, hand, point)', 'original.call(entity, player, hand)')
+                    .replace('ScopedValue.where(PaintingDrops.PRESERVED, painting).run(', 'PaintingDrops.preserve(painting, ')
+                    .replace('PaintingDrops.PRESERVED.isBound() && ', '')
+                    .replace('net.minecraft.gizmos.', 'kris.paintingtweaks.client.PreviewRenderer.')
+                    .replace('serverboundPlay()', 'playC2S()')
+                    .replace('clientboundPlay()', 'playS2C()')
+                    .replace('api.client.keymapping.v1.KeyMappingHelper', 'api.client.keybinding.v1.KeyBindingHelper')
+                    .replace('KeyMappingHelper::registerKeyMapping', 'KeyBindingHelper::registerKeyBinding')
+            if (patch < 11) line = line.replace('decoration/painting/', 'decoration/')
+            if (patch < 9) {
+                if (line.contains('event.registerCategory(category);')) return null
+                line = line.replace('data.type() == EntityType.PAINTING && ', '')
+                        .replace('data.copyTagWithoutId()', 'data.copyTag()')
+                        .replace('KeyMapping.Category category', 'String category')
+                        .replace('net.minecraft.client.KeyMapping.Category.register(TweakKeys.GROUP)', '"key.category.krispaintingtweaks.decorating"')
+                        .replace('new net.minecraft.client.KeyMapping.Category(TweakKeys.GROUP)', '"key.category.krispaintingtweaks.decorating"')
+            }
+            if (project.name == 'neoforge' && patch <= 6) {
+                if (line.contains('-> PlayerActions.receive')) return null
+                line = line.replace('(packet, context) -> ActionClient.permissions(context.player(), packet.flags()));',
+                        '(packet, context) -> { if (context.player() instanceof ServerPlayer p) PlayerActions.receive(p, packet); else ActionClient.permissions(context.player(), packet.flags()); });')
+            }
+            line = rootProject.ext.previewBridge(line, patch)
             line
         }
     }
     sourceSets.main.java.srcDir shared
     sourceSets.main.java.srcDir rootProject.file('shared')
     if (patch < 9) sourceSets.main.java.srcDir rootProject.file('before9')
+    sourceSets.main.resources.srcDir new File(repo, 'common/src/mc26_3/resources')
     sourceSets.main.resources.srcDir new File(repo, 'common/src/main/resources')
     sourceSets.main.resources.srcDir new File(repo, "${project.name}/src/main/resources")
     processResources {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         inputs.properties(version: project.version, mc: mcVersion, neo: cfg[1])
         filesMatching('krispaintingtweaks.mixins.json') {
             filter { String line ->
                 if (line.contains('"plugin"') || line.contains('StreamingPaintingGeometryMixin')) return null
+                if (patch < 11 && line.contains('client.PreviewLabelMixin')) {
+                    return line + '\n    "client.PreviewWidthMixin",'
+                }
                 line.replace('JAVA_25', 'JAVA_21')
             }
         }
         filesMatching('fabric.mod.json') {
             expand version: project.version
-            filter { String line -> line.replace('~26.3', mcVersion).replace('>=25', '>=21') }
+            filter { String line ->
+                line.replace('~26.3', mcVersion).replace('>=25', '>=21')
+                        .replace('"main": ["kris.paintingtweaks.PaintingTweaks"],',
+                                '"main": ["kris.paintingtweaks.PaintingTweaks", "kris.paintingtweaks.ActionNetwork"], "client": ["kris.paintingtweaks.client.ActionClient"],')
+            }
         }
         filesMatching('META-INF/neoforge.mods.toml') {
             expand version: project.version
@@ -100,6 +155,28 @@ subprojects {
             }
         }
     }
+    // Always exercise the same survival actions and per-player history as 26.3.
+    def actionTests = tasks.register('prepareActionTests', Sync) {
+        inputs.file rootProject.buildFile
+        inputs.property 'release', mcVersion
+        from(new File(repo, 'common/src/mc26_3/gametest')) { include '**/ActionTest.java' }
+        into layout.buildDirectory.dir('generated/sources/actionTest')
+        filter { String line ->
+            line = line.replace('EntityTypes', 'EntityType')
+                    .replace(', Vec3.ZERO)', ')')
+                    .replace('setPermanentlyInvulnerable', 'setInvulnerable')
+                    .replace('Verified 26.3 painting actions', 'Verified ' + mcVersion + ' painting actions')
+            if (patch < 11) {
+                line = line.replace('decoration.painting.', 'decoration.')
+                        .replace('world.level.gamerules.GameRules', 'world.level.GameRules')
+                        .replace('rules.get(GameRules.ENTITY_DROPS)', 'rules.getBoolean(GameRules.RULE_DOENTITYDROPS)')
+                        .replace('rules.set(GameRules.ENTITY_DROPS, ', 'rules.getRule(GameRules.RULE_DOENTITYDROPS).set(')
+            }
+            if (patch == 5) line = line.replace('.level()', '.serverLevel()')
+            line
+        }
+    }
+    afterEvaluate { sourceSets.gametest.java.srcDir actionTests }
     tasks.register('releaseJar', Copy) {
         into rootProject.file("../../work/late21/releases/$mcVersion")
     }

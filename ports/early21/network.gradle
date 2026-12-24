@@ -1,0 +1,78 @@
+// Networking changed at the 1.20.4 and 1.20.5 protocol boundaries.
+def network = new File(repo, 'ports/early21/network')
+def forgeNames = mc == '1.20.1' && project.name != 'fabric'
+def fabric = project.name == 'fabric'
+def channel = !fabric && legacy && mc != '1.20.4'
+def payload204 = !fabric && mc == '1.20.4'
+def common = new File(repo, 'common/src/mc26_3/java')
+
+tasks.named(forgeNames ? 'adaptSources' : 'generateJava', Sync).configure {
+    inputs.file new File(repo, 'ports/early21/network.gradle')
+    from(common) {
+        include '**/PlayerActions.java'
+        if (channel || (fabric && legacy)) {
+            filter { String line ->
+                if (line.contains('import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket')) return null
+                line.replace('player.connection.send(new ClientboundCustomPayloadPacket(permissions()))',
+                             'ActionNetwork.send(player, permissions())')
+            }
+        }
+    }
+    if (legacy) {
+        from(new File(network, 'legacy')) {
+            if (payload204) {
+                filter { String line ->
+                    line.replace('record ActionPacket(byte flags) {', '''record ActionPacket(byte flags) implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+    @Override public ResourceLocation id() { return ID; }
+    @Override public void write(net.minecraft.network.FriendlyByteBuf buf) { buf.writeByte(flags); }''')
+                }
+            }
+        }
+    } else {
+        from(common) {
+            include '**/ActionPacket.java'
+            filter { String line ->
+                line = line.replace('Identifier', 'ResourceLocation')
+                pre21 ? line.replace('ResourceLocation.fromNamespaceAndPath(', 'new ResourceLocation(') : line
+            }
+        }
+    }
+    if (fabric) {
+        if (legacy) from new File(network, 'fabric')
+        else from(new File(repo, 'fabric/src/mc26_3/java')) {
+            include '**/ActionNetwork.java', '**/ActionClient.java'
+            filter { String line ->
+                line.replace('serverboundPlay()', 'playC2S()').replace('clientboundPlay()', 'playS2C()')
+                    .replace('keymapping.v1.KeyMappingHelper', 'keybinding.v1.KeyBindingHelper')
+                    .replace('net.minecraft.client.KeyMapping.Category.register(TweakKeys.GROUP), KeyMappingHelper::registerKeyMapping',
+                             '"key.categories.krispaintingtweaks", KeyBindingHelper::registerKeyBinding')
+            }
+        }
+    } else {
+        from([new File(network, channel ? 'channel' : payload204 ? 'neo204' : 'neoModern'), new File(network, 'neo')]) {
+            filter { String line ->
+                if (legacy) line = line.replace('fml.common.EventBusSubscriber;', 'fml.common.Mod.EventBusSubscriber;')
+                if (channel) {
+                    line = line.replace('import net.neoforged.neoforge.network.registration.NetworkRegistry;', 'import kris.paintingtweaks.ActionNetwork;')
+                            .replace('NetworkRegistry.hasChannel(connection, ActionPacket.TYPE.id())',
+                                     'connection.getConnection().isMemoryConnection() || ActionNetwork.CHANNEL.isRemotePresent(connection.getConnection())')
+                            .replace('PacketDistributor.sendToServer(packet)', 'ActionNetwork.CHANNEL.sendToServer(packet)')
+                }
+                if (payload204) line = line.replace('NetworkRegistry.hasChannel(connection, ActionPacket.TYPE.id())',
+                        'NetworkRegistry.getInstance().isConnected(connection, ActionPacket.ID)')
+                        .replace('PacketDistributor.sendToServer(packet)', 'PacketDistributor.SERVER.noArg().send(packet)')
+                if (forgeNames) line = line.replace('net.neoforged.neoforge.', 'net.minecraftforge.')
+                        .replace('net.neoforged.bus.api.', 'net.minecraftforge.eventbus.api.')
+                        .replace('net.neoforged.', 'net.minecraftforge.')
+                        .replace('var ctx = context;', 'var ctx = context.get();')
+                return line
+            }
+        }
+        if (channel && !forgeNames) {
+            filesMatching('**/PaintingTweaks.java') {
+                filter { it.replace('PaintingTweaksConfig.load(FMLPaths.CONFIGDIR.get());',
+                        'PaintingTweaksConfig.load(FMLPaths.CONFIGDIR.get());\n        ActionNetwork.register();') }
+            }
+        }
+    }
+}

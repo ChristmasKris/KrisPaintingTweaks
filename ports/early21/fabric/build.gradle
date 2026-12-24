@@ -6,6 +6,8 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:0.19.5"
     modImplementation fabricApi.module('fabric-lifecycle-events-v1', rootProject.api)
+    modImplementation fabricApi.module('fabric-networking-api-v1', rootProject.api)
+    modImplementation fabricApi.module('fabric-key-binding-api-v1', rootProject.api)
     if (project.hasProperty('gameTests')) {
         modRuntimeOnly("net.fabricmc.fabric-api:fabric-api:${rootProject.api}") { transitive = false }
         modImplementation fabricApi.module('fabric-gametest-api-v1', rootProject.api)

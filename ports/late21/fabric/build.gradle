@@ -27,6 +27,8 @@ loom.runs.gameTest.runDir project.relativePath(new File(work, 'fabric/server'))
 
 if (clientChecks) {
     loom.runs.clientGameTest.runDir project.relativePath(new File(work, 'fabric/client'))
+    // The permission handshake sends a vanilla custom packet. Wait for results in-game.
+    loom.runs.clientGameTest.vmArg '-Dfabric.client.gametest.disableNetworkSynchronizer=true'
     sourceSets.gametest.java.srcDir new File(repo, 'common/src/fabricGametest/java')
     sourceSets.gametest.resources.srcDir new File(repo, 'common/src/fabricGametest/resources')
     processGametestResources {
@@ -37,7 +39,8 @@ if (clientChecks) {
         filesMatching('fabric.mod.json') {
             filter { it.replace('"entrypoints": {', '''"mixins": ["krispaintingtweaks.test.mixins.json"],
   "entrypoints": {
-    "fabric-client-gametest": ["kris.paintingtweaks.PaintingGameTest", "kris.paintingtweaks.MapLightingGameTest"],''') }
+    "fabric-client-gametest": ["kris.paintingtweaks.PaintingGameTest", "kris.paintingtweaks.MapLightingGameTest",
+        "kris.paintingtweaks.PlacementPreviewTest", "kris.paintingtweaks.client.DecorationClientTest"],''') }
         }
     }
 }
@@ -51,6 +54,13 @@ def tests = tasks.register('prepareTests', Sync) {
         include '**/PaintingRotationTest.java'
         if (clientChecks) include '**/PaintingGameTest.java', '**/MapLightingGameTest.java'
     }
+    if (clientChecks) {
+        from(new File(repo, 'fabric/src/mc26_3/gametest')) { include '**/PlacementPreviewTest.java' }
+        from(new File(repo, 'common/src/mc26_3/gametest')) {
+            include '**/PreviewShapeTest.java', '**/PreviewSizesTest.java'
+        }
+        from rootProject.file('clientChecks')
+    }
     boolean lanBlock = false
     filter { String line ->
         // The LAN simulation uses the 26.x server API. Check owner and guest isolation directly on 1.21.
@@ -61,6 +71,25 @@ def tests = tasks.register('prepareTests', Sync) {
         if (line == '    }') lanBlock = false
         if (lanBlock) return null
         if (clientChecks) {
+            line = line.replace('net.minecraft.gizmos.', 'kris.paintingtweaks.client.PreviewRenderer.')
+                    .replace('client.gameRenderer.mainCamera().position()', 'client.gameRenderer.getMainCamera().' + (patch == 11 ? 'position()' : 'getPosition()'))
+            if (line.contains('client.level.hasChunk(0, 0)')) {
+                return line + '\n            context.waitFor(c -> c.screen == null && c.getOverlay() == null && c.getCameraEntity() == c.player);\n' +
+                        '            context.runOnClient(c -> c.options.hideGui = false);'
+            }
+            if (line.contains('registry.bindTags(')) {
+                return '''        registry.freeze();
+        registry.prepareTagReload(new TagLoader.LoadResult<>(Registries.PAINTING_VARIANT,
+                Map.of(tag, List.of(first, second, pool, tall)))).apply();'''
+            }
+            if (line.trim() == 'registry.freeze();') return null
+            if (patch < 9) {
+                line = line.replace('item.component.TypedEntityData;', 'item.component.CustomData;')
+                        .replace('TypedEntityData.of(EntityTypes.PAINTING, tag)', 'CustomData.of(tag)')
+            }
+            // With the 1.21 lightmap, lantern flicker at 50% gamma can clip the
+            // two brightest map tiles together. Keep the full seam checks.
+            line = line.replace('c.options.gamma().set(0.5);', 'c.options.gamma().set(0.25);')
             // The NeoForge client test checks mesh vertices. This suite compares rendered pixels.
             if (line.contains('PaintingLightingTest::verify')) return null
             // Let the initial sky light packets arrive before building a windowless test room.

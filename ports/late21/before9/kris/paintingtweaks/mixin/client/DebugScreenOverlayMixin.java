@@ -14,7 +14,7 @@ import java.util.List;
 abstract class DebugScreenOverlayMixin {
     @Inject(method = "getSystemInformation", at = @At("RETURN"))
     private void krispaintingtweaks$addPaintingId(CallbackInfoReturnable<List<String>> result) {
-        String line = PaintingIdOverlay.currentLine(Minecraft.getInstance());
-        if (line != null) result.getReturnValue().add(line);
+        var lines = PaintingIdOverlay.currentLines(Minecraft.getInstance());
+        if (!lines.isEmpty()) result.getReturnValue().addAll(lines);
     }
 }

@@ -9,7 +9,7 @@ displayName="Kris's painting tweaks"
 logoFile="assets/krispaintingtweaks/icon.png"
 logoBlur=false
 authors="Kristian Benko"
-description="Smooth painting lighting, non-repeating placement per player and world, and optional painting IDs in F3."
+description="Light blends smoothly across large paintings and map walls. When you place paintings of the same size, you'll see every design before one repeats.\\n\\nOptional tools let you preview what fits, swap designs in place, keep or repeat a favorite, and see painting and map details in F3."
 
 [[mixins]]
 config="krispaintingtweaks.mixins.json"

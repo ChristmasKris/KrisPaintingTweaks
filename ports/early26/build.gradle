@@ -15,7 +15,7 @@ ext.repo = file('../..')
 
 subprojects {
     apply plugin: 'java-library'
-    version = "1.1.1+${minecraft}"
+    version = "1.2.0+${minecraft}"
     group = 'kris.paintingtweaks'
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory = file("build/$minecraft")
@@ -32,6 +32,12 @@ subprojects {
     // Adapt the shared implementation and tests to the old HUD and LAN state.
     ext.sharedSources = { String source ->
         def adapted = tasks.register("prepare${source.capitalize()}Sources", Sync) {
+            // Decorating sources override the original 1.1.1 implementation.
+            def decor = source == 'main' ? 'java' : 'gametest'
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            from rootProject.file("common/src/$source/java")
+            from new File(repo, "common/src/mc26_3/$decor")
+            from new File(repo, "${project.name}/src/mc26_3/$decor")
             from new File(repo, "common/src/$source/java")
             from new File(repo, "${project.name}/src/$source/java")
             into layout.buildDirectory.dir("generated/$source")
@@ -44,9 +50,32 @@ subprojects {
                     }
                 }
             }
+            filesMatching('**/ActionTest.java') {
+                filter { it.replace('setPermanentlyInvulnerable(', 'setInvulnerable(') }
+            }
             if (firstDrop) {
+                // In 26.1 the extraction phase belongs to LevelRenderer and the HUD to Gui.
+                filesMatching('**/PlacementPreviewMixin.java') {
+                    filter { String line ->
+                        line.replace('renderer.extract.LevelExtractor', 'renderer.LevelRenderer')
+                            .replace('LevelExtractor.class', 'LevelRenderer.class')
+                            .replace('mainThreadGizmos', 'collectedGizmos')
+                            .replace('"extractGizmos"', '"extractLevel"')
+                    }
+                }
+                filesMatching('**/PreviewLabelMixin.java') {
+                    filter { String line ->
+                        line.replace('gui.Hud;', 'gui.Gui;')
+                            .replace('Hud.class', 'Gui.class')
+                            .replace('minecraft.levelExtractor', 'minecraft.levelRenderer')
+                    }
+                }
                 filter { String line ->
                     line.replace('.gui.hud.isHidden()', '.options.hideGui')
+                        .replace('.gui.hud.getGuiTicks()', '.gui.getGuiTicks()')
+                        .replace('.gameRenderer.mainCamera()', '.gameRenderer.getMainCamera()')
+                        .replace('mc.gui.screen()', 'mc.screen')
+                        .replace('other.matches(code)', 'other.saveString().equals(code.getName())')
                         .replace('client.gui.overlay()', 'client.getOverlay()')
                         .replace('client.gui.screen()', 'client.screen')
                         .replace('world.getConnection()', 'world.getClientLevel()')
@@ -57,6 +86,15 @@ subprojects {
             }
         }
         sourceSets[source].java.srcDir adapted
+        if (source == 'main') {
+            def decorResources = new File(repo, 'common/src/mc26_3/resources')
+            def sharedResources = new File(repo, 'common/src/main/resources')
+            sourceSets.main.resources.srcDir decorResources
+            sourceSets.main.resources.exclude { entry ->
+                !entry.directory && entry.file.toPath().startsWith(sharedResources.toPath()) &&
+                    new File(decorResources, sharedResources.toPath().relativize(entry.file.toPath()).toString()).isFile()
+            }
+        }
         sourceSets[source].resources.srcDir new File(repo, "common/src/$source/resources")
         sourceSets[source].resources.srcDir new File(repo, "${name}/src/$source/resources")
     }

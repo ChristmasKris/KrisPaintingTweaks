@@ -25,10 +25,23 @@ subprojects {
     apply from: rootProject.file('gradle/archive-name.gradle')
 
     sourceSets.main.java.srcDir rootProject.file('common/src/main/java')
+    def source = rootProject.file('common/src/mc26_3')
+    def shared = rootProject.file('common/src/main')
+    sourceSets.main.java.srcDirs new File(source, 'java'), 'src/mc26_3/java'
+    sourceSets.main.resources.srcDir new File(source, 'resources')
+    [sourceSets.main.java, sourceSets.main.resources].each { inputs ->
+        inputs.exclude { entry ->
+            !entry.directory && entry.file.toPath().startsWith(shared.toPath()) &&
+                    new File(source, shared.toPath().relativize(entry.file.toPath()).toString()).isFile()
+        }
+    }
     if (newDebugGroups) {
         layout.buildDirectory.set(file("build/$minecraft_version"))
-        def original = rootProject.file('common/src/main/java/kris/paintingtweaks/mixin/client/DebugScreenOverlayMixin.java')
-        sourceSets.main.java.exclude { it.file == original }
+        def overrides = rootProject.file('common/src/mc26_4/java')
+        sourceSets.main.java.exclude { entry ->
+            !entry.directory && entry.file.toPath().startsWith(source.toPath()) &&
+                    new File(overrides, entry.path).isFile()
+        }
         sourceSets.main.java.srcDir rootProject.file('common/src/mc26_4/java')
     }
     sourceSets.main.resources.srcDir rootProject.file('common/src/main/resources')

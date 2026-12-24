@@ -1,0 +1,22 @@
+ext.previewBridge = { String line, int patch ->
+    if (patch == 5) {
+        line = line.replace('place(player.level(),', 'place(player.serverLevel(),')
+                .replace('player.mayInteract(player.level(),', 'player.mayInteract(player.serverLevel(),')
+                .replace('gui.pose().pushMatrix()', 'gui.pose().pushPose()')
+                .replace('gui.pose().popMatrix()', 'gui.pose().popPose()')
+                .replace('gui.pose().translate(gui.guiWidth() / 2, y).scale(scale);',
+                        'gui.pose().translate(gui.guiWidth() / 2, y, 0); gui.pose().scale(scale, scale, 1);')
+    }
+    if (patch <= 6) {
+        line = line.replace('client.network.ClientPacketDistributor', 'network.PacketDistributor')
+                .replace('ClientPacketDistributor.sendToServer', 'PacketDistributor.sendToServer')
+    }
+    if (patch >= 9) {
+        line = line.replace('net.minecraft.client.Camera camera, MultiBufferSource.', 'MultiBufferSource.')
+                .replace('boolean translucent, CallbackInfo ci)',
+                        'boolean translucent, net.minecraft.client.renderer.state.LevelRenderState state, CallbackInfo ci)')
+    }
+    if (patch == 11 && line.contains("PreviewLines.finish(buffers)")) return null
+    if (patch == 11) line = line.replace('mc.gameRenderer.getMainCamera().getPosition()', 'mc.gameRenderer.getMainCamera().position()')
+    line
+}

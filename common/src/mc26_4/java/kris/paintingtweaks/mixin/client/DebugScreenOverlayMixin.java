@@ -17,8 +17,7 @@ abstract class DebugScreenOverlayMixin {
     @Inject(method = "extractRenderState", at = @At(value = "FIELD", ordinal = 0,
             target = "Lnet/minecraft/client/gui/components/debug/DebugGroups;MISC:Lnet/minecraft/client/gui/components/debug/DebugGroup;"))
     private void krispaintingtweaks$addPaintingId(CallbackInfo ci, @Local DebugScreenDisplayer displayer) {
-        String line = PaintingIdOverlay.currentLine(Minecraft.getInstance());
-        if (line != null) {
+        for (String line : PaintingIdOverlay.currentLines(Minecraft.getInstance())) {
             displayer.addToGroup(DebugGroups.LOOKING_AT_ENTITY, line);
         }
     }

@@ -14,6 +14,19 @@ fabricApi {
 }
 sharedSources('gametest')
 
+processResources {
+    filesMatching('fabric.mod.json') {
+        filter { it.replace('"main": ["kris.paintingtweaks.PaintingTweaks"],',
+                '"main": ["kris.paintingtweaks.PaintingTweaks", "kris.paintingtweaks.ActionNetwork"], "client": ["kris.paintingtweaks.client.ActionClient"],') }
+    }
+}
+processGametestResources {
+    filesMatching('fabric.mod.json') {
+        filter { it.replace('"fabric-gametest": [', '"fabric-gametest": ["kris.paintingtweaks.DecorationTest", ')
+                   .replace('"fabric-client-gametest": [', '"fabric-client-gametest": ["kris.paintingtweaks.PlacementPreviewTest", ') }
+    }
+}
+
 if (firstDrop) {
     sourceSets.gametest.java.srcDir new File(repo, 'common/src/fabricGametest/java')
     sourceSets.gametest.resources.srcDir new File(repo, 'common/src/fabricGametest/resources')

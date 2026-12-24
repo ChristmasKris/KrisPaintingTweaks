@@ -94,6 +94,7 @@ def portTests = tasks.register('portTests', Sync) {
                     .replace('@GameTest(template = "empty")', '@GameTest(template = EMPTY_STRUCTURE)')
         }
         if (!stateRenderer) line = line.replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+                .replace('painting.hurtServer(level, ', 'painting.hurt(')
         if (pre21) line = line.replace('variant.width()', 'variant.getWidth() / 16').replace('variant.height()', 'variant.getHeight() / 16')
         line
     }

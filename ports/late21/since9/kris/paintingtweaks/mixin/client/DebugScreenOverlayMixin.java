@@ -21,10 +21,10 @@ abstract class DebugScreenOverlayMixin {
             target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private Collection<Collection<String>> krispaintingtweaks$addPaintingId(
             Map<Identifier, Collection<String>> groups, Operation<Collection<Collection<String>>> original) {
-        String line = PaintingIdOverlay.currentLine(Minecraft.getInstance());
-        if (line != null) {
+        var lines = PaintingIdOverlay.currentLines(Minecraft.getInstance());
+        if (!lines.isEmpty()) {
             var id = Identifier.withDefaultNamespace("looking_at_entity");
-            groups.computeIfAbsent(id, ignored -> new ArrayList<>()).add(line);
+            groups.computeIfAbsent(id, ignored -> new ArrayList<>()).addAll(lines);
         }
         return original.call(groups);
     }

@@ -1,0 +1,140 @@
+// Keep one source of truth for rotation, preview geometry, toggles and key behavior.
+// Older games use NBT to preserve artwork and draw world highlights immediately.
+dependencies { compileOnly 'me.shedaniel.cloth:basic-math:0.6.1' }
+
+def source = new File(repo, 'ports/early21')
+def decorating = tasks.register('generateDecorating', Sync) {
+    inputs.file new File(source, 'decorating.gradle')
+    inputs.properties(mc: mc)
+    into layout.buildDirectory.dir('generated/decorating')
+    from(new File(repo, 'common/src/mc26_3/java')) {
+        include '**/PaintingRotation.java', '**/PaintingTweaksConfig.java', '**/SettingsScreen.java',
+                '**/TweakKeys.java', '**/PaintingIdOverlay.java', '**/PreviewShape.java',
+                '**/PreviewSizes.java', '**/PlacementPreview.java', '**/mixin/PaintingPlacementMixin.java',
+                '**/mixin/client/NamedTagAccessor.java', '**/mixin/client/Action*Mixin.java'
+    }
+    from(new File(source, 'decorating')) {
+        // ForgeGui and ExtendedGui override Gui.render without invoking it.
+        // Reuse the drawing code in the loader's post-HUD event on those games.
+        if (legacy && project.name != 'fabric') {
+            filesMatching('**/PreviewLabelMixin.java') {
+                path = 'kris/paintingtweaks/client/PreviewLabel.java'
+                filter { String line ->
+                    if (line.contains('import org.spongepowered.') || line.contains('import net.minecraft.client.gui.Gui;')) return null
+                    if (line.startsWith('@Mixin(')) return '@net.neoforged.fml.common.Mod.EventBusSubscriber(modid = kris.paintingtweaks.PaintingTweaks.MOD_ID, value = net.neoforged.api.distmarker.Dist.CLIENT)'
+                            .replace('net.neoforged.', mc == '1.20.1' ? 'net.minecraftforge.' : 'net.neoforged.')
+                    if (line.contains('@Inject(')) return mc == '1.20.1' ? '    @net.minecraftforge.eventbus.api.SubscribeEvent' : '    @net.neoforged.bus.api.SubscribeEvent'
+                    if (line.contains('void krispaintingtweaks$label(')) {
+                        def client = mc == '1.20.1' ? 'net.minecraftforge.client' : 'net.neoforged.neoforge.client'
+                        return '    public static void render(' + client + '.event.RenderGuiEvent.Post event) {\n        GuiGraphics gui = event.getGuiGraphics();'
+                    }
+                    line.replace('package kris.paintingtweaks.mixin.client;', 'package kris.paintingtweaks.client;')
+                            .replace('abstract class PreviewLabelMixin', 'public final class PreviewLabel')
+                }
+            }
+        }
+    }
+    from new File(source, legacy ? 'nbt' : 'component')
+    filteringCharset = 'UTF-8'
+    filter { String line ->
+        if (line.startsWith('import net.minecraft.gizmos.')) return 'import kris.paintingtweaks.client.PreviewGraphics.' + line.substring(line.lastIndexOf('.') + 1)
+        if (line.contains('import net.minecraft.world.entity.EntityTypes;') ||
+                line.contains('import net.minecraft.resources.Identifier;') ||
+                line.contains(' && !item.has(DataComponents.ENTITY_DATA)') ||
+                line.contains(' && !stack.has(DataComponents.ENTITY_DATA)') ||
+                line.contains('import net.minecraft.core.component.DataComponents;') && legacy) return null
+
+        line = line.replace('decoration.painting.', 'decoration.')
+                .replace('PaintingRotation extends SavedData {', 'PaintingRotation extends WorldRotation {')
+                .replace('.setComponent(DataComponents.PAINTING_VARIANT, ', '.setVariant(')
+                .replace('player.level()', 'player.serverLevel()')
+                .replace('player.sendOverlayMessage(Component.literal(painting.getVariant().getRegisteredName()));',
+                        'player.displayClientMessage(Component.literal(painting.getVariant().getRegisteredName()), true);')
+                .replace('BlockPos.betweenClosed(painting.getBoundingBox().deflate(1.0e-5))', 'BlockPos.betweenClosedStream(painting.getBoundingBox().deflate(1.0e-5)).toList()')
+                .replace('painting.getRandom()', 'painting.level().getRandom()')
+                .replace('Math.clamp(', 'net.minecraft.util.Mth.clamp(')
+                .replace('boxes.getFirst()', 'boxes.get(0)')
+                .replace('lines.getFirst()', 'lines.get(0)')
+                .replace('last.getLast()', 'last.get(last.size() - 1)')
+                .replace('seen.getLast()', 'seen.stream().reduce((a, b) -> b).orElseThrow()')
+                .replace('Identifier GROUP = Identifier.fromNamespaceAndPath(PaintingTweaks.MOD_ID, "decorating")', 'String GROUP = "key.categories.krispaintingtweaks"')
+                .replace('KeyMapping.Category category', 'String category')
+                .replace('other.matches(code)', 'other.saveString().equals(code.getName())')
+                .replace('mc.gui.screen()', 'mc.screen')
+                .replace('client.gui.screen()', 'client.screen')
+                .replace('client.gui.overlay()', 'client.getOverlay()')
+                .replace('client.gui.hud.isHidden()', 'client.options.hideGui')
+                .replace('client.gui.hud.getGuiTicks()', 'client.gui.getGuiTicks()')
+                .replace('client.gameRenderer.mainCamera().position()', 'client.gameRenderer.getMainCamera().getPosition()')
+                .replace('!client.debugEntries.isOverlayVisible() || ', '')
+                .replace('client.crosshairPickEntity instanceof Painting painting', 'client.hitResult instanceof net.minecraft.world.phys.EntityHitResult target && target.getEntity() instanceof Painting painting')
+                .replace('client.crosshairPickEntity instanceof ItemFrame frame', 'client.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() instanceof ItemFrame frame')
+                .replace('key.identifier().toShortString()', '"minecraft".equals(key.location().getNamespace()) ? key.location().getPath() : key.location().toString()')
+                .replace('MapItem.IMAGE_WIDTH', '128').replace('MapItem.IMAGE_HEIGHT', '128')
+                .replace('EntityHitResult hit, InteractionHand hand,', 'InteractionHand hand,')
+                .replace('&& !item.has(DataComponents.PAINTING_VARIANT)', '&& !kris.paintingtweaks.PaintingItems.explicit(item)) shortcut = REPEAT;')
+                .replace('&& !stack.has(DataComponents.PAINTING_VARIANT)', '&& !kris.paintingtweaks.PaintingItems.explicit(stack)) {')
+                .replace('var data = stack.get(DataComponents.ENTITY_DATA);', 'var data = kris.paintingtweaks.PaintingItems.tag(stack);')
+                .replace('data.type() == EntityTypes.PAINTING && ', '')
+                .replace('var variant = data.copyTagWithoutId().getString("variant").map(Identifier::tryParse).flatMap(registry::get);',
+                         'var variant = java.util.Optional.ofNullable(net.minecraft.resources.ResourceLocation.tryParse(data.getString("variant"))).flatMap(id -> registry.getHolder(net.minecraft.resources.ResourceKey.create(Registries.PAINTING_VARIANT, id)));')
+                .replace('return stack.get(DataComponents.PAINTING_VARIANT);', 'return null;')
+                .replace('.withColor(0xFFAA66)', '.withStyle(s -> s.withColor(0xFFAA66))')
+                .replace('.withColor(0xADD6EB)', '.withStyle(s -> s.withColor(0xADD6EB))')
+        if (!stateRenderer) {
+            line = line.replace('.lookupOrThrow(Registries.', '.registryOrThrow(Registries.')
+                    .replace('registry.get(PaintingVariantTags.PLACEABLE)', 'registry.getTag(PaintingVariantTags.PLACEABLE)')
+                    .replace(' || !tag.isBound()', '')
+                    .replace(' || hit.isWorldBorderHit()', '')
+                    .replace('InteractionResult.SUCCESS_SERVER', 'InteractionResult.CONSUME')
+                    .replace('BlockState state, int outlineColor, CallbackInfo ci', 'BlockState state, CallbackInfo ci')
+                    .replace('ServerLevel level, Entity breaker,', 'Entity breaker,')
+                    .replace('ServerLevel world, DamageSource damage,', 'DamageSource damage,')
+                    .replace('ServerLevel world, ItemLike item', 'ItemLike item')
+                    .replace('level, breaker', 'breaker')
+                    .replace('world, item', 'item')
+                    .replace('world, PaintingItems.preserved', 'PaintingItems.preserved')
+                    .replace('Lnet/minecraft/server/level/ServerLevel;', '')
+                    .replace('method = "hurtServer"', 'method = "hurt"')
+                    .replace(', net.minecraft.client.DeltaTracker delta', ', float delta')
+        } else {
+            line = line.replace('registry.getHolder(net.minecraft.resources.ResourceKey.create', 'registry.get(net.minecraft.resources.ResourceKey.create')
+        }
+        if (!pre21 && !stateRenderer) line = line.replace('GuiGraphics gui, float delta,', 'GuiGraphics gui, net.minecraft.client.DeltaTracker delta,')
+        if (pre21) {
+            line = line.replace('BlockAttachedEntity', 'HangingEntity')
+                    .replace('frame.getFramedMapId(frame.getItem())', 'frame.getFramedMapId()')
+                    .replace('variant.width()', '(variant.getWidth() / 16)')
+                    .replace('variant.height()', '(variant.getHeight() / 16)')
+                    .replace('variant.value().width()', '(variant.value().getWidth() / 16)')
+                    .replace('variant.value().height()', '(variant.value().getHeight() / 16)')
+                    .replace('variant.area()', '(variant.getWidth() * variant.getHeight())')
+                    .replace('h.value().area()', 'h.value().getWidth() * h.value().getHeight()')
+                    .replace('.getRegisteredName()', '.unwrapKey().map(k -> k.location().toString()).orElse("")')
+                    .replace('base.getMinPosition()', 'new Vec3(base.minX, base.minY, base.minZ)')
+                    .replace('base.getMaxPosition()', 'new Vec3(base.maxX, base.maxY, base.maxZ)')
+                    .replace('block.getMinPosition()', 'new Vec3(block.minX, block.minY, block.minZ)')
+                    .replace('block.getMaxPosition()', 'new Vec3(block.maxX, block.maxY, block.maxZ)')
+                    .replace('cell.getMinPosition()', 'new Vec3(cell.minX, cell.minY, cell.minZ)')
+                    .replace('cell.getMaxPosition()', 'new Vec3(cell.maxX, cell.maxY, cell.maxZ)')
+                    .replace('ByteBufferBuilder', 'BufferBuilder')
+                    .replace('.addVertex(', '.vertex(')
+                    .replace('.setColor(argb);', '.color(argb).endVertex();')
+                    .replace('.setColor(argb).setNormal(pose, nx, ny, nz);', legacy ? '.color(argb).normal(pose.normal(), nx, ny, nz).endVertex();' : '.color(argb).normal(pose, nx, ny, nz).endVertex();')
+        }
+        if (legacy) {
+            line = line.replace('ItemStack.isSameItemSameComponents(', 'ItemStack.isSameItemSameTags(')
+                    .replace('var id = frame.getFramedMapId();', 'Integer id = frame.getFramedMapId().isPresent() ? frame.getFramedMapId().getAsInt() : null;')
+                    .replace('id.id()', 'id')
+        }
+        if (mc == '1.20.1' && project.name != 'fabric') {
+            if (line.contains('wrapoperation.Operation;')) return null
+            line = line.replace('com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation', 'org.spongepowered.asm.mixin.injection.Redirect')
+                    .replace('@WrapOperation', '@Redirect')
+                    .replace('Operation<Boolean> original, ', '')
+                    .replace('original.call(level, entity)', 'level.addFreshEntity(entity)')
+        }
+        return line
+    }
+}
+sourceSets.main.java.srcDir decorating

@@ -5,12 +5,15 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 final class RotationStorage {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(PaintingTweaks.MOD_ID, "painting_rotation");
-    private static final SavedDataType<PaintingRotation> ROTATION = new SavedDataType<>(
-            ID, PaintingRotation::new, PaintingRotation.CODEC, null);
+    // Vanilla calls the data fixer on every disk read, even at the current data version.
+    // Use the same level data type as the earlier ports for the UUID-keyed history.
+    static final SavedDataType<PaintingRotation> ROTATION = new SavedDataType<>(
+            ID, PaintingRotation::new, PaintingRotation.CODEC, DataFixTypes.LEVEL);
     private static boolean canImport;
 
     static void register() {

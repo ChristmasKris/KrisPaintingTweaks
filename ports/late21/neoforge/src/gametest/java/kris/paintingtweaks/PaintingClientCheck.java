@@ -11,12 +11,15 @@ import net.minecraft.client.renderer.entity.state.PaintingRenderState;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.InvocationTargetException;
@@ -36,6 +39,16 @@ public final class PaintingClientCheck {
         if (!pending || client.getOverlay() != null || client.screen == null) return;
         pending = false;
         try {
+            long mappings = Arrays.stream(client.options.keyMappings)
+                    .filter(key -> key.getName().startsWith("key.krispaintingtweaks.")).count();
+            if (mappings != 6) throw new AssertionError("Expected 6 decoration bindings, got " + mappings);
+            LoggerFactory.getLogger("krispaintingtweaks-tests").info("Verified all 6 decoration bindings");
+            for (var flow : PacketFlow.values()) {
+                if (NetworkRegistry.getCodec(ActionPacket.TYPE.id(), ConnectionProtocol.PLAY, flow) == null) {
+                    throw new AssertionError("Missing decoration protocol for " + flow);
+                }
+            }
+            LoggerFactory.getLogger("krispaintingtweaks-tests").info("Verified bidirectional action codec");
             var renderers = EntityRenderDispatcher.class.getDeclaredField("renderers");
             renderers.setAccessible(true);
             var renderer = (PaintingRenderer) ((Map<?, ?>) renderers.get(client.getEntityRenderDispatcher()))

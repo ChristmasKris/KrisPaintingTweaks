@@ -7,7 +7,7 @@ def generateJava = tasks.register('generateJava', Sync) {
     inputs.properties(mc: mc, loader: loader)
     into layout.buildDirectory.dir('generated/sources')
     from(new File(repo, 'common/src/main/java')) {
-        exclude '**/MapSurface.java', '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
+        exclude '**/PaintingRotation.java', '**/PaintingTweaksConfig.java', '**/SettingsScreen.java', '**/PaintingPlacementMixin.java', '**/MapSurface.java', '**/PaintingIdOverlay.java', '**/PaintingMixinPlugin.java', '**/mixin/client/**'
     }
     from(new File(repo, 'common/src/main/java')) {
         include '**/EntityRenderDispatcherMixin.java'
@@ -74,7 +74,14 @@ def generateJava = tasks.register('generateJava', Sync) {
     }
 }
 sourceSets.main.java.srcDir generateJava
-sourceSets.main.resources.srcDir new File(repo, 'common/src/main/resources')
+processResources.from(new File(repo, 'common/src/main/resources')) {
+    exclude '**/en_us.json', 'krispaintingtweaks.mixins.json'
+}
+processResources.from(new File(repo, 'common/src/mc26_3/resources')) {
+    filesMatching('**/en_us.json') {
+        filter { it.replace('key.category.krispaintingtweaks.decorating', 'key.categories.krispaintingtweaks') }
+    }
+}
 sourceSets.main.resources.srcDir new File(repo, loader + '/src/main/resources')
 processResources {
     inputs.file rootProject.file('sources.gradle')
@@ -86,7 +93,7 @@ processResources {
     }
     filesMatching('fabric.mod.json') {
         expand version: project.version
-        filter { it.replace('"~26.3"', '"' + mc + '"').replace('>=25', '>=' + jdk) }
+        filter { it.replace('"main": ["kris.paintingtweaks.PaintingTweaks"],', '"main": ["kris.paintingtweaks.PaintingTweaks", "kris.paintingtweaks.ActionNetwork"],\n    "client": ["kris.paintingtweaks.client.ActionClient"],').replace('"~26.3"', '"' + mc + '"').replace('>=25', '>=' + jdk) }
     }
     filesMatching('META-INF/neoforge.mods.toml') {
         expand version: project.version
@@ -101,6 +108,7 @@ processResources {
         filter { line ->
             if (line.contains('PaintingMixinPlugin') || line.contains('StreamingPaintingGeometryMixin')) return null
             if (!stateRenderer && line.contains('MapRenderStateMixin')) return null
+            if (loader == 'neoforge' && legacy && line.contains('PreviewLabelMixin')) return null
             if (fml1 && line.contains('"required": true')) return '  "minVersion": "0.8",\n' + line
             line.replace('JAVA_25', 'JAVA_' + jdk)
         }
@@ -110,3 +118,6 @@ tasks.register('releaseJar', Copy) {
     from tasks.named(loader == 'fabric' ? 'remapJar' : 'jar')
     into new File(repo, 'work/early21/releases/' + mc)
 }
+
+apply from: rootProject.file('decorating.gradle')
+apply from: rootProject.file('network.gradle')

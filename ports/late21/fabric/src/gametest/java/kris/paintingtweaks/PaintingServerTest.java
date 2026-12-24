@@ -18,6 +18,8 @@ public final class PaintingServerTest {
         var wall = helper.absolutePos(new BlockPos(4, 3, 4));
         try {
             new PaintingRotationTest(wall).verifyPlayers(owner, guest);
+            ActionTest.verify(FakePlayer.get(level, new GameProfile(UUID.randomUUID(), "ActionsOne")),
+                    FakePlayer.get(level, new GameProfile(UUID.randomUUID(), "ActionsTwo")), wall);
         } catch (AssertionError failure) {
             helper.fail(Component.literal(failure.getMessage()));
             return;

@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PaintingVariantTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.Painting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -68,6 +69,7 @@ public final class PaintingServerTest {
             require(cycle.equals(PaintingRotation.history(server, first.getUUID()).get("1x1")), "Wrong owner history");
             require(!place(test, first, wall).equals(cycle.get(cycle.size() - 1)), "Cycle boundary repeat");
             require(List.of(guest).equals(PaintingRotation.history(server, second.getUUID()).get("1x1")), "Guest advanced");
+            checkActions(test, first, wall);
             config.nonRepeatingPlacement = false;
             var before = PaintingRotation.history(server, first.getUUID());
             place(test, first, wall);
@@ -85,15 +87,61 @@ public final class PaintingServerTest {
     }
 
     private static String place(GameTestHelper test, ServerPlayer player, BlockPos wall) {
+        var painting = hang(test, player, wall, new ItemStack(Items.PAINTING));
+        painting.discard();
+        return painting.getVariant().unwrapKey().orElseThrow().location().toString();
+    }
+
+    private static void checkActions(GameTestHelper test, ServerPlayer player, BlockPos wall) {
+        var level = test.getLevel();
+        var config = PaintingTweaksConfig.get();
+        boolean cycle = config.cyclePaintings, preserve = config.preservePainting, repeat = config.repeatPainting;
+        try {
+            var painting = hang(test, player, wall, new ItemStack(Items.PAINTING));
+            var before = painting.getVariant();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.setShiftKeyDown(true);
+            config.cyclePaintings = false;
+            player.interactOn(painting, InteractionHand.MAIN_HAND);
+            require(before.equals(painting.getVariant()), "Disabled cycling changed a painting");
+            config.cyclePaintings = config.preservePainting = config.repeatPainting = true;
+            player.interactOn(painting, InteractionHand.MAIN_HAND);
+            var selected = painting.getVariant();
+            require(!before.equals(selected) && !painting.isRemoved(), "Sneak use did not cycle in place");
+            painting.hurtServer(level, level.damageSources().playerAttack(player), 1.0f);
+            require(painting.isRemoved(), "Player did not break painting");
+            var drops = level.getEntities(EntityType.ITEM, e -> !e.isRemoved() && e.getItem().is(Items.PAINTING)
+                    && e.position().distanceToSqr(painting.position()) < 4);
+            require(drops.size() == 1, "Expected a single painting drop");
+            var item = drops.get(0).getItem().copy();
+            drops.get(0).discard();
+            require(PaintingItems.explicit(item), "Survival drop lost artwork");
+            var saved = PaintingRotation.history(level.getServer(), player.getUUID());
+            player.setShiftKeyDown(false);
+            var restored = hang(test, player, wall, item);
+            require(selected.equals(restored.getVariant()), "Preserved item did not restore original artwork");
+            restored.discard();
+            player.setShiftKeyDown(true);
+            var repeated = hang(test, player, wall, new ItemStack(Items.PAINTING));
+            require(selected.equals(repeated.getVariant()), "Repeat did not match the last design");
+            repeated.discard();
+            require(saved.equals(PaintingRotation.history(level.getServer(), player.getUUID())), "Explicit or repeat placement advanced cycle");
+        } finally {
+            config.cyclePaintings = cycle;
+            config.preservePainting = preserve;
+            config.repeatPainting = repeat;
+            player.setShiftKeyDown(false);
+        }
+    }
+
+    private static Painting hang(GameTestHelper test, ServerPlayer player, BlockPos wall, ItemStack item) {
         var hit = new BlockHitResult(Vec3.atCenterOf(wall).relative(Direction.NORTH, 0.5), Direction.NORTH, wall, false);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.PAINTING));
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
         Items.PAINTING.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
         var paintings = test.getLevel().getEntities(EntityType.PAINTING,
                 p -> !p.isRemoved() && p.position().distanceToSqr(hit.getLocation()) < 1);
         require(paintings.size() == 1, "Expected exactly one painting");
-        var painting = paintings.get(0);
-        painting.discard();
-        return painting.getVariant().unwrapKey().orElseThrow().location().toString();
+        return paintings.get(0);
     }
 
     private static void require(boolean ok, String message) {
