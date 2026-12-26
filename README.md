@@ -22,6 +22,10 @@ Light fades across the water on this wall of 16 maps. Hang maps side by side in 
 
 Keep **Smooth Lighting** enabled in Minecraft's video settings for both effects.
 
+[![Compatible with Minecraft Painting Manager](docs/mpm-autumn.png)](https://www.minecraftpaintingmanager.com/)
+
+**Kris's painting tweaks** is fully compatible with placeable paintings from [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com). Custom sizes work with the preview and placement cycle. For example, 5×2 and 2×5 designs have separate cycles. On a dedicated server, client-only exports need a matching data pack to register those paintings as placeable.
+
 ## Find the painting you want
 
 Hang a painting, break it and place it again. In a 1×1 space, you'll see all the available 1×1 designs in random order. A new cycle starts with a different design whenever possible.
@@ -41,9 +45,19 @@ All six options start **off**. Enable them individually in settings.
 | Show painting dimensions | Open F3 and aim at a painting to see its width and height in blocks. |
 | Show framed map info | Open F3 and aim at a map to see its ID and rotation, plus scale, coverage and lock status when available. |
 
-The **3D** preview matches a painting's thickness. Choose **Wall surface** for a flat preview. Adjust colors, opacity, line width and the size label. Multiple outlines mean several shapes fit the same area.
+### Customize the placement preview
 
-**Show painting ID in F3** works independently of dimensions. The painting above is `pointer`. Servers with reduced debug information hide these details.
+In **Preview**, choose **3D** to see the painting's thickness or **Wall surface** for a flat preview. Multiple outlines mean several shapes fit the same area.
+
+Set **Fill opacity** to **0%** for an outline only. You can also change the line width, pick separate colors for valid and blocked placements, and move, resize or hide the size label.
+
+### Choose what appears in F3
+
+In **F3 info**, turn on the painting ID, dimensions or both. The painting in the lighting comparison is `pointer` and measures 4×4 blocks. Framed maps have four separate switches for **Map ID**, **Rotation**, **Scale and coverage** and **Locked status**.
+
+If the lines are missing on Minecraft 26.3, check that **Targeted Entity** is visible in F3. Servers with reduced debug information hide these details.
+
+[See placement comparisons and F3 close-ups in the Modrinth gallery](https://modrinth.com/mod/kris-painting-tweaks/gallery)
 
 ## Compatibility
 
@@ -51,11 +65,9 @@ During 1.2.0 development, I tested **Sodium**, **Iris** and **More Culling** tog
 
 **Shader packs** can change how lighting looks. I tested Iris with shaders turned off, so compatibility with individual packs is unverified.
 
-**Kris's painting tweaks** is fully compatible with placeable paintings from [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com). Custom sizes work with the preview and placement cycle. For example, 5×2 and 2×5 designs have separate cycles. On a dedicated server, client-only exports need a matching data pack to register those paintings as placeable.
-
 ## Installation
 
-Choose one JAR for your exact Minecraft Java release and loader. Place it in your instance's `mods` folder. The number after `+` is the Minecraft version.
+[Download the JAR from Modrinth](https://modrinth.com/mod/kris-painting-tweaks/versions) for your exact Minecraft Java release and loader. Place it in your instance's `mods` folder. The number after `+` is the Minecraft version.
 
 | Loader | File | Required library |
 | --- | --- | --- |
