@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(DebugScreenOverlay.class)
 abstract class DebugScreenOverlayMixin {
-    // Add our details before layout, sharing the vanilla target group if the player enabled it.
+    // Add painting and map details before layout, sharing the vanilla target group if the player enabled it.
     @Inject(method = "extractRenderState", at = @At(value = "INVOKE",
             target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private void krispaintingtweaks$addTargetDetails(CallbackInfo ci, @Local DebugScreenDisplayer displayer) {

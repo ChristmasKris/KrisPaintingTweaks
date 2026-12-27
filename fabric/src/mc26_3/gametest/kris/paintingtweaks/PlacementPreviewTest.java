@@ -1,8 +1,10 @@
 package kris.paintingtweaks;
 
+import kris.paintingtweaks.client.ArtMetadata;
 import kris.paintingtweaks.client.PlacementPreview;
 import kris.paintingtweaks.client.PreviewShapeTest;
 import kris.paintingtweaks.client.PreviewSizesTest;
+import kris.paintingtweaks.config.PaintingTweaksConfig;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -12,6 +14,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.decoration.painting.Painting;
@@ -53,6 +56,7 @@ public final class PlacementPreviewTest implements FabricClientGameTest {
                 .getOrThrow(PaintingVariants.POINTER);
         var pinned = plain.copy();
         pinned.set(DataComponents.PAINTING_VARIANT, pointer);
+        verifySourceFooter(pinned);
         var legacy = plain.copy();
         var tag = new CompoundTag();
         tag.putString("variant", "minecraft:pointer");
@@ -112,6 +116,34 @@ public final class PlacementPreviewTest implements FabricClientGameTest {
         check(level.getEntityCount() == before, "Preview spawned an entity");
         check(plain.getCount() == 1 && pinned.getCount() == 1
                 && pinned.get(DataComponents.PAINTING_VARIANT) == pointer, "Preview changed the held item");
+    }
+
+    private static void verifySourceFooter(ItemStack pinned) {
+        var config = PaintingTweaksConfig.get();
+        boolean art = config.tooltipArt, source = config.tooltipMod, hold = config.tooltipHold;
+        try {
+            config.tooltipArt = true;
+            config.tooltipMod = true;
+            config.tooltipHold = false;
+            Component name = pinned.getHoverName();
+            var baseline = ArtMetadata.lines(pinned, List.of(name));
+            check(baseline.size() > 1, "Missing painting details");
+            var footer = baseline.getLast().copy();
+            var combined = ArtMetadata.lines(pinned, List.of(name, footer));
+            check(combined.equals(baseline) && combined.getLast() == footer, "Duplicate or replaced source footer");
+
+            var lore = Component.literal(footer.getString());
+            var withLore = ArtMetadata.lines(pinned, List.of(name, lore));
+            check(withLore.size() == baseline.size() + 1 && withLore.getLast() == lore
+                    && withLore.subList(0, baseline.size()).equals(baseline), "Plain lore hid the source");
+
+            config.tooltipMod = false;
+            check(ArtMetadata.lines(pinned, List.of(name, footer)).equals(baseline), "Other mod's source removed");
+        } finally {
+            config.tooltipArt = art;
+            config.tooltipMod = source;
+            config.tooltipHold = hold;
+        }
     }
 
     private static void wall(ClientLevel level, Direction face, int width, int height) {

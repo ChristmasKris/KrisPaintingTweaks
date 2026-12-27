@@ -79,7 +79,6 @@ public record ArtMetadata(Identifier id, Identifier asset, int width, int height
             result.add(Component.translatable("art.krispaintingtweaks.size", art.width, art.height).withStyle(ChatFormatting.GRAY));
         }
         if (config.tooltipId) result.add(Component.literal(art.id.toString()).withStyle(ChatFormatting.DARK_GRAY));
-        if (config.tooltipMod) result.add(Component.literal(ArtBrand.name(art.id.getNamespace())).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
 
         // Preserve the stack name, lore, advanced details and additions by other mods.
         // Replace the contiguous vanilla painting description only once.
@@ -98,7 +97,13 @@ public record ArtMetadata(Identifier id, Identifier asset, int width, int height
             if (art.artist != null && line.getString().equals(art.artist.getString())) continue;
             break;
         }
-        result.addAll(original.subList(end, original.size()));
+        var extra = original.subList(end, original.size());
+        if (config.tooltipMod) {
+            var source = Component.literal(ArtBrand.name(art.id.getNamespace())).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC);
+            // Preserve an identical source footer already supplied by another mod.
+            if (extra.isEmpty() || !source.equals(extra.get(extra.size() - 1))) result.add(source);
+        }
+        result.addAll(extra);
         return result;
     }
 }

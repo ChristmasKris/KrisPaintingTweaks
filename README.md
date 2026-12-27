@@ -24,7 +24,7 @@ Keep **Smooth Lighting** enabled in Minecraft's video settings for both effects.
 
 [![Compatible with Minecraft Painting Manager](docs/mpm-autumn.png)](https://www.minecraftpaintingmanager.com/)
 
-**Kris's painting tweaks** is fully compatible with placeable paintings from [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com). Custom sizes work with the preview and placement cycle. For example, 5×2 and 2×5 designs have separate cycles. On a dedicated server, client-only exports need a matching data pack to register those paintings as placeable.
+**Compatible with [Minecraft Painting Manager](https://www.minecraftpaintingmanager.com/).** Custom sizes work with smooth lighting, placement previews, cycling and saved designs. You can see the art in your inventory and tooltips, including paintings that load their textures on demand. A 5×2 design and a 2×5 design have separate cycles. For a client-only export, install the matching data pack on your server so players can place the paintings.
 
 ## Find the painting you want
 
@@ -87,9 +87,21 @@ If the lines are missing on Minecraft 26.3, check that **Targeted Entity** is vi
 
 ## Compatibility
 
-I tested **Sodium**, **Iris** and **More Culling** together on Minecraft 26.3 with the artwork previews enabled.
+I tested these combinations with 1.3.0. The mods and shader pack below are optional.
 
-**Shader packs** can change how lighting looks. I tested Iris with shaders turned off, so compatibility with individual packs is unverified.
+| Works with | What I tested |
+| --- | --- |
+| [Sodium](https://modrinth.com/mod/sodium), [Iris](https://modrinth.com/mod/iris) and [More Culling](https://modrinth.com/mod/moreculling) | All three together on Fabric 26.3, with shaders off and on. I used Sodium 0.9.4, Iris 1.12.3 and More Culling 1.9.2. |
+| [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) | Painting and map lighting with r5.10.1 enabled through Iris on Fabric 26.3. Other shader packs can change how lighting looks. |
+| [EMI](https://modrinth.com/mod/emi) | Inventory icons and tooltips with EMI 1.1.24 on Fabric 1.20.1. If EMI already shows the same source at the end of the tooltip, it appears only once. |
+| [Roughly Enough Items (REI)](https://modrinth.com/mod/rei) | Inventory, container and tooltip previews with REI 26.3.825, Architectury 22.1.9 and Fabric API 0.170.0 on Fabric 26.3. |
+| Vanilla and modded players together | A Fabric host, a Quilt client and a vanilla client on 26.4.1. Painting cycles stayed separate after reconnecting and restarting the host. |
+
+**Upgrading from 1.2.0** keeps your settings and saved painting cycles. See the Fabric API note under Installation when moving a world from 26.3 to 26.4 or later. Players using 1.2.0 and 1.3.0 together can still use the actions both versions support. A 1.3.0 host can enable brush cycling for vanilla players. If you have the mod installed, update your client to 1.3.0 too.
+
+## Performance
+
+Paintings stay as regular Minecraft entities, with their original textures. Smooth lighting does less work on paintings one block wide or tall. Inventory previews load in the background and share a size-limited cache. Lowering the preview resolution leaves the artwork on the wall unchanged.
 
 ## Installation
 
