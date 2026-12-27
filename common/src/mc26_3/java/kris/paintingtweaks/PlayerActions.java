@@ -20,7 +20,7 @@ public final class PlayerActions {
         var c = PaintingTweaksConfig.get();
         return new ActionPacket((byte) ((c.cyclePaintings ? CYCLE : 0)
                 | (c.preservePainting ? PRESERVE : 0) | (c.repeatPainting ? REPEAT : 0)
-                | (!c.cycleEmptyHand ? ALLOW_PAINTING : 0)));
+                | (!c.cycleEmptyHand ? ALLOW_PAINTING : 0) | (c.brushCycling ? BRUSH : 0)));
     }
 
     public static void receive(ServerPlayer player, ActionPacket packet) {
@@ -28,7 +28,7 @@ public final class PlayerActions {
         if (flags == QUERY) {
             clients.put(player, new Intent((byte) 0, 0));
             player.connection.send(new ClientboundCustomPayloadPacket(permissions()));
-        } else if (flags == 0 || flags == CYCLE || flags == PRESERVE || flags == REPEAT) {
+        } else if (flags == 0 || flags == CYCLE || flags == PRESERVE || flags == REPEAT || flags == BRUSH) {
             clients.put(player, new Intent(flags, player.level().getGameTime()));
         }
     }
@@ -43,8 +43,8 @@ public final class PlayerActions {
 
     private static boolean active(ServerPlayer player, byte action) {
         var intent = clients.get(player);
-        // Vanilla clients can still use their normal Sneak binding on a modded host.
-        if (intent == null) return player.isShiftKeyDown();
+        // A vanilla client can use a brush directly, and Sneak for the other actions.
+        if (intent == null) return action == BRUSH || player.isShiftKeyDown();
         boolean match = intent.action == action && Math.abs(player.level().getGameTime() - intent.tick) <= 2;
         if (match) clients.put(player, new Intent((byte) 0, 0));
         return match;
@@ -52,6 +52,10 @@ public final class PlayerActions {
 
     public static boolean cycle(ServerPlayer player) {
         return PaintingTweaksConfig.get().cyclePaintings && active(player, CYCLE);
+    }
+
+    public static boolean brush(ServerPlayer player) {
+        return PaintingTweaksConfig.get().brushCycling && active(player, BRUSH);
     }
 
     public static boolean preserve(ServerPlayer player) {

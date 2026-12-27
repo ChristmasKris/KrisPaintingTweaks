@@ -1,0 +1,71 @@
+// Share artwork decoding and selection across all item formats. Only adapt
+// Minecraft's texture, registry and GUI APIs here.
+def target = artTarget.toString()
+def loader = artLoader.toString()
+def oldGui = !target.startsWith('1.20') && !target.startsWith('1.21')
+def before21 = !target.startsWith('1.21')
+def patch = target.tokenize('.').size() > 2 ? target.tokenize('.')[2].toInteger() : 0
+def v = before21 ? -1 : patch
+def nbt = oldGui || (before21 && patch <= 4)
+def earlyReload = oldGui || (before21 && patch <= 1)
+def eventFactory = loader != 'fabric' && v < 5
+def artFolder = new File(repo, 'ports/art')
+def art = tasks.register('generateArt', Sync) {
+    inputs.file new File(artFolder, 'art.gradle')
+    inputs.properties(mc: target, loader: loader)
+    into layout.buildDirectory.dir('generated/art')
+    from(new File(repo, 'common/src/mc26_3/java')) {
+        include '**/ArtMetadata.java', '**/ArtCache.java', '**/ArtPng.java', '**/ArtTextures.java',
+                '**/ArtTooltipMixin.java'
+        if (!eventFactory) include '**/ArtTooltipFactoryMixin.java'
+        if (!earlyReload) include '**/ArtReloadMixin.java'
+    }
+    from(new File(repo, (loader == 'fabric' ? 'fabric' : 'neoforge') + '/src/mc26_3/java')) {
+        include '**/ArtBrand.java'
+    }
+    if (eventFactory) from new File(artFolder, 'forge')
+    if (earlyReload) from new File(artFolder, 'early')
+    if (!oldGui) from new File(artFolder, 'gui')
+    filteringCharset = 'UTF-8'
+    filter { String line ->
+        if (nbt) line = line.replace('fml.common.EventBusSubscriber;', 'fml.common.Mod.EventBusSubscriber;')
+        if (loader == 'forge') line = line.replace('net.neoforged.neoforge.', 'net.minecraftforge.')
+                .replace('net.neoforged.bus.api.', 'net.minecraftforge.eventbus.api.')
+                .replace('net.neoforged.', 'net.minecraftforge.')
+        if (v < 11) line = line.replace('Identifier', 'ResourceLocation').replace('key.identifier()', 'key.location()')
+        if (before21) {
+            line = line.replace('ResourceLocation.fromNamespaceAndPath(', 'new ResourceLocation(')
+                    .replace('var asset = variant.assetId();', 'var asset = holder.unwrapKey().map(key -> key.location()).orElse(null); if (asset == null) return null;')
+                    .replace('int width = variant.width(), height = variant.height();', 'int width = variant.getWidth() / 16, height = variant.getHeight() / 16;')
+            if (oldGui) line = line.replace('asset.withPath(', 'new ResourceLocation(asset.getNamespace(), ')
+        }
+        if (v < 2) {
+            line = line.replace('lookupOrThrow(Registries.', 'registryOrThrow(Registries.')
+                    .replace('variant.title().orElse(null), variant.author().orElse(null)', 'translated(id, "title"), translated(id, "author")')
+                    .replace('getHeight(Font font)', 'getHeight()')
+                    .replace('int x, int y, int w, int h, GuiGraphics gui', 'int x, int y, GuiGraphics gui')
+                    .replace('int left = x + Math.max(0, w - width) / 2;', 'int left = x;')
+                    .replace('image.setPixel(x, y, pixel);', 'image.setPixelRGBA(x, y, pixel & 0xff00ff00 | (pixel & 255) << 16 | (pixel >>> 16 & 255));')
+        }
+        if (v < 5) {
+            line = line.replace('new DynamicTexture(id::toString, image)', 'new DynamicTexture(image)')
+            if (line.endsWith('.TooltipDisplay;') || (nbt && line.endsWith('.DataComponents;'))) return null
+            if (line.contains('if (!stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY')) {
+                return nbt ? '        if (stack.getTag() != null && (stack.getTag().getInt("HideFlags") & 32) != 0) return null;' :
+                        '        if (stack.has(DataComponents.HIDE_TOOLTIP) || stack.has(DataComponents.HIDE_ADDITIONAL_TOOLTIP)) return null;'
+            }
+        }
+        if (v >= 2 && line.contains('gui.blit(icon,')) {
+            def pipeline = v >= 6 ? 'RenderPipelines.GUI_TEXTURED' : 'RenderType::guiTextured'
+            return '        gui.blit(net.minecraft.client.renderer.' + pipeline + ', icon, x, y, 0f, 0f, width, height, width, height);'
+        }
+        if (v >= 6) {
+            if (line.contains('gui.pose()')) return null
+            line = line.replace('ItemStack;IIII)V', 'ItemStack;III)V')
+                    .replace('int seed, int depth, CallbackInfo ci', 'int seed, CallbackInfo ci')
+                    .replace('stack, x, y, depth))', 'stack, x, y, 0))')
+        }
+        return line
+    }
+}
+sourceSets.main.java.srcDir art

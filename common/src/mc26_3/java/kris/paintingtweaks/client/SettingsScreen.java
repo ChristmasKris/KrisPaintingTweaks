@@ -36,6 +36,12 @@ final class SettingsScreen {
         toggle(general, "sound", c.cycleSound, true, v -> c.cycleSound = v);
         toggle(general, "feedback", c.cycleFeedback, false, v -> c.cycleFeedback = v);
 
+        note(general, "brush.hint");
+        toggle(general, "brushCycling", c.brushCycling, false, v -> c.brushCycling = v);
+        itemIds(general, "brushItem", c.brushItem, "minecraft:brush", false, v -> c.brushItem = v);
+        toggle(general, "brushDurability", c.brushDurability, false, v -> c.brushDurability = v);
+        toggle(general, "brushParticles", c.brushParticles, false, v -> c.brushParticles = v);
+
         var preview = builder.getOrCreateCategory(text("preview.tab"));
         toggle(preview, "preview", c.placementPreview, false, v -> c.placementPreview = v);
         preview.addEntry(builder.entryBuilder().startBooleanToggle(text("shape"), c.preview3D)
@@ -53,6 +59,9 @@ final class SettingsScreen {
 
         slider(preview, "textScale", c.previewTextScale, defaults.previewTextScale, 75, 300, v -> c.previewTextScale = v);
         slider(preview, "offset", c.previewLabelOffset, defaults.previewLabelOffset, 8, 90, v -> c.previewLabelOffset = v);
+
+        artwork();
+        protection();
 
         var info = builder.getOrCreateCategory(text("debug"));
         note(info, "target");
@@ -74,11 +83,76 @@ final class SettingsScreen {
         binding(controls, Binding.PREVIEW, true, c.previewToggle, v -> c.previewToggle = v);
         binding(controls, Binding.DIMENSIONS, true, c.dimensionsToggle, v -> c.dimensionsToggle = v);
         binding(controls, Binding.MAPS, true, c.mapsToggle, v -> c.mapsToggle = v);
+        note(controls, "hold.keys");
+        keyOnly(controls, Binding.ART_HOVER, "artHover");
+        keyOnly(controls, Binding.GUARD, "guard");
         builder.setSavingRunnable(() -> {
             c.save();
             TweakKeys.saved();
         });
         return builder.build();
+    }
+
+    private void artwork() {
+        var art = builder.getOrCreateCategory(text("art.tab"));
+        note(art, "art.hint");
+        toggle(art, "inventoryArt", c.inventoryArt, false, v -> c.inventoryArt = v);
+        resolution(art, "artResolution", c.artResolution, v -> c.artResolution = v);
+        toggle(art, "artHotbar", c.artHotbar, true, v -> c.artHotbar = v);
+        toggle(art, "artContainers", c.artContainers, true, v -> c.artContainers = v);
+        toggle(art, "artAspect", c.artAspect, true, v -> c.artAspect = v);
+        toggle(art, "artFrame", c.artFrame, false, v -> c.artFrame = v);
+        note(art, "art.hover");
+        toggle(art, "tooltipArt", c.tooltipArt, false, v -> c.tooltipArt = v);
+        toggle(art, "tooltipHold", c.tooltipHold, false, v -> c.tooltipHold = v);
+        resolution(art, "tooltipResolution", c.tooltipResolution, v -> c.tooltipResolution = v);
+        art.addEntry(builder.entryBuilder().startIntSlider(text("tooltipWidth"), c.tooltipWidth, 32, 200)
+                .setDefaultValue(96).setTextGetter(v -> Component.literal(v + " px"))
+                .setTooltip(text("tooltipWidth.tooltip")).setSaveConsumer(v -> c.tooltipWidth = v).build());
+        toggle(art, "tooltipName", c.tooltipName, true, v -> c.tooltipName = v);
+        toggle(art, "tooltipArtist", c.tooltipArtist, true, v -> c.tooltipArtist = v);
+        toggle(art, "tooltipSize", c.tooltipSize, true, v -> c.tooltipSize = v);
+        toggle(art, "tooltipId", c.tooltipId, false, v -> c.tooltipId = v);
+        toggle(art, "tooltipMod", c.tooltipMod, false, v -> c.tooltipMod = v);
+    }
+
+    private void resolution(ConfigCategory category, String name, int value, Consumer<Integer> save) {
+        var options = new Integer[]{0, 16, 32, 64, 128};
+        category.addEntry(builder.entryBuilder().startSelector(text(name), options, value)
+                .setNameProvider(n -> n == 0 ? text("auto") : Component.literal(n + " px"))
+                .setDefaultValue(0).setTooltip(text(name + ".tooltip")).setSaveConsumer(save).build());
+    }
+
+    private void protection() {
+        var guard = builder.getOrCreateCategory(text("guard.tab"));
+        note(guard, "guard.hint");
+        guardMode(guard, "paintingProtection", c.paintingProtection, v -> c.paintingProtection = v);
+        guardMode(guard, "mapRemovalProtection", c.mapRemovalProtection, v -> c.mapRemovalProtection = v);
+        guardMode(guard, "mapRotationProtection", c.mapRotationProtection, v -> c.mapRotationProtection = v);
+        note(guard, "guard.options");
+        guard.addEntry(builder.entryBuilder().startIntSlider(text("confirmMillis"), c.confirmMillis / 100, 2, 50)
+                .setDefaultValue(15).setTextGetter(v -> Component.literal((v / 10) + "." + (v % 10) + " s"))
+                .setTooltip(text("confirmMillis.tooltip")).setSaveConsumer(v -> c.confirmMillis = v * 100).build());
+        itemIds(guard, "protectionItems", c.protectionItems, "minecraft:shears", true, v -> c.protectionItems = v);
+        toggle(guard, "protectSurvival", c.protectSurvival, true, v -> c.protectSurvival = v);
+        toggle(guard, "protectCreative", c.protectCreative, true, v -> c.protectCreative = v);
+        toggle(guard, "protectionMessage", c.protectionMessage, true, v -> c.protectionMessage = v);
+        toggle(guard, "protectionSound", c.protectionSound, false, v -> c.protectionSound = v);
+    }
+
+    private void guardMode(ConfigCategory category, String name, int value, Consumer<Integer> save) {
+        var modes = new Integer[]{0, 1, 2, 3, 4, 5};
+        category.addEntry(builder.entryBuilder().startSelector(text(name), modes, value)
+                .setNameProvider(n -> text("guard.mode." + n))
+                .setDefaultValue(0).setTooltip(text(name + ".tooltip")).setSaveConsumer(save).build());
+    }
+
+    private void itemIds(ConfigCategory category, String name, String value, String reset, boolean list, Consumer<String> save) {
+        category.addEntry(builder.entryBuilder().startStrField(text(name), value)
+                .setDefaultValue(reset).setTooltip(text(name + ".tooltip"))
+                .setErrorSupplier(v -> PaintingTweaksConfig.validItems(v, list)
+                        ? Optional.empty() : Optional.of(text(list ? "invalidList" : "invalidItem")))
+                .setSaveConsumer(v -> save.accept(v.trim())).build());
     }
 
     private static Component text(String name) {
@@ -110,6 +184,13 @@ final class SettingsScreen {
     private void binding(ConfigCategory category, Binding binding, boolean visual,
                          boolean mode, Consumer<Boolean> save) {
         String group = visual ? "visual" : "action";
+        keyOnly(category, binding, group);
+        category.addEntry(builder.entryBuilder().startBooleanToggle(text(binding.id + ".mode"), mode)
+                .setYesNoTextSupplier(value -> text(group + (value ? ".on" : ".off")))
+                .setDefaultValue(false).setTooltip(text(group + ".mode.tooltip")).setSaveConsumer(save).build());
+    }
+
+    private void keyOnly(ConfigCategory category, Binding binding, String group) {
         category.addEntry(builder.entryBuilder().startKeyCodeField(text(binding.id + ".key"), binding.current())
                 .setDefaultValue(InputConstants.UNKNOWN).setAllowMouse(true).setAllowKey(true).setAllowModifiers(false)
                 .setKeySaveConsumer(binding::rebind).setKeyTooltipSupplier(code -> {
@@ -119,8 +200,5 @@ final class SettingsScreen {
                     return Optional.of(new Component[]{hint, Component.translatable(
                             "config.krispaintingtweaks.conflict", conflict).withColor(0xFFAA66)});
                 }).build());
-        category.addEntry(builder.entryBuilder().startBooleanToggle(text(binding.id + ".mode"), mode)
-                .setYesNoTextSupplier(value -> text(group + (value ? ".on" : ".off")))
-                .setDefaultValue(false).setTooltip(text(group + ".mode.tooltip")).setSaveConsumer(save).build());
     }
 }

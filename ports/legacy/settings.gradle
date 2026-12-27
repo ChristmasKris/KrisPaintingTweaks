@@ -1,0 +1,12 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'krispaintingtweaks-legacy'
+def loader = providers.gradleProperty('loader').getOrElse('fabric')
+if (!(loader in ['fabric','forge'])) throw new GradleException('Use -Ploader=fabric or -Ploader=forge')
+include loader

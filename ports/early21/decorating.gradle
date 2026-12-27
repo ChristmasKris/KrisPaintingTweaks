@@ -2,6 +2,7 @@
 // Older games use NBT to preserve artwork and draw world highlights immediately.
 dependencies { compileOnly 'me.shedaniel.cloth:basic-math:0.6.1' }
 
+def forgeNames = mc == '1.20.1' || project.name == 'forge'
 def source = new File(repo, 'ports/early21')
 def decorating = tasks.register('generateDecorating', Sync) {
     inputs.file new File(source, 'decorating.gradle')
@@ -9,7 +10,7 @@ def decorating = tasks.register('generateDecorating', Sync) {
     into layout.buildDirectory.dir('generated/decorating')
     from(new File(repo, 'common/src/mc26_3/java')) {
         include '**/PaintingRotation.java', '**/PaintingTweaksConfig.java', '**/SettingsScreen.java',
-                '**/TweakKeys.java', '**/PaintingIdOverlay.java', '**/PreviewShape.java',
+                '**/TweakKeys.java', '**/InteractionGuard.java', '**/PaintingIdOverlay.java', '**/PreviewShape.java',
                 '**/PreviewSizes.java', '**/PlacementPreview.java', '**/mixin/PaintingPlacementMixin.java',
                 '**/mixin/client/NamedTagAccessor.java', '**/mixin/client/Action*Mixin.java'
     }
@@ -22,10 +23,15 @@ def decorating = tasks.register('generateDecorating', Sync) {
                 filter { String line ->
                     if (line.contains('import org.spongepowered.') || line.contains('import net.minecraft.client.gui.Gui;')) return null
                     if (line.startsWith('@Mixin(')) return '@net.neoforged.fml.common.Mod.EventBusSubscriber(modid = kris.paintingtweaks.PaintingTweaks.MOD_ID, value = net.neoforged.api.distmarker.Dist.CLIENT)'
-                            .replace('net.neoforged.', mc == '1.20.1' ? 'net.minecraftforge.' : 'net.neoforged.')
-                    if (line.contains('@Inject(')) return mc == '1.20.1' ? '    @net.minecraftforge.eventbus.api.SubscribeEvent' : '    @net.neoforged.bus.api.SubscribeEvent'
+                            .replace('net.neoforged.', forgeNames ? 'net.minecraftforge.' : 'net.neoforged.')
+                    if (line.contains('@Inject(')) return forgeNames ? '    @net.minecraftforge.eventbus.api.SubscribeEvent' : '    @net.neoforged.bus.api.SubscribeEvent'
                     if (line.contains('void krispaintingtweaks$label(')) {
-                        def client = mc == '1.20.1' ? 'net.minecraftforge.client' : 'net.neoforged.neoforge.client'
+                        def client = forgeNames ? 'net.minecraftforge.client' : 'net.neoforged.neoforge.client'
+                        if (project.name == 'forge') {
+                            def hud = rootProject.motives ? 'RenderGameOverlayEvent' : 'RenderGuiEvent'
+                            return '    public static void render(' + client + '.event.' + hud + '.Post event) {\n        PoseStack gui = event.' +
+                                    (rootProject.motives ? 'getMatrixStack();\n        if (event.getType() != net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ALL) return;' : 'getPoseStack();')
+                        }
                         return '    public static void render(' + client + '.event.RenderGuiEvent.Post event) {\n        GuiGraphics gui = event.getGuiGraphics();'
                     }
                     line.replace('package kris.paintingtweaks.mixin.client;', 'package kris.paintingtweaks.client;')
@@ -60,6 +66,10 @@ def decorating = tasks.register('generateDecorating', Sync) {
                 .replace('Identifier GROUP = Identifier.fromNamespaceAndPath(PaintingTweaks.MOD_ID, "decorating")', 'String GROUP = "key.categories.krispaintingtweaks"')
                 .replace('KeyMapping.Category category', 'String category')
                 .replace('other.matches(code)', 'other.saveString().equals(code.getName())')
+                .replace('player.sendOverlayMessage(message);', 'player.displayClientMessage(message, true);')
+                .replace('InputConstants.isKeyDown(code)', 'InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), code)')
+                .replace('(org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null) & (1 << (code - 1))) != 0',
+                        'org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), code) == 1')
                 .replace('mc.gui.screen()', 'mc.screen')
                 .replace('client.gui.screen()', 'client.screen')
                 .replace('client.gui.overlay()', 'client.getOverlay()')
@@ -123,11 +133,13 @@ def decorating = tasks.register('generateDecorating', Sync) {
                     .replace('.setColor(argb).setNormal(pose, nx, ny, nz);', legacy ? '.color(argb).normal(pose.normal(), nx, ny, nz).endVertex();' : '.color(argb).normal(pose, nx, ny, nz).endVertex();')
         }
         if (legacy) {
-            line = line.replace('ItemStack.isSameItemSameComponents(', 'ItemStack.isSameItemSameTags(')
+            line = line.replace('held.hurtAndBreak(1, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);',
+                    'held.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(net.minecraft.world.InteractionHand.MAIN_HAND));')
+                    .replace('ItemStack.isSameItemSameComponents(', 'ItemStack.isSameItemSameTags(')
                     .replace('var id = frame.getFramedMapId();', 'Integer id = frame.getFramedMapId().isPresent() ? frame.getFramedMapId().getAsInt() : null;')
                     .replace('id.id()', 'id')
         }
-        if (mc == '1.20.1' && project.name != 'fabric') {
+        if (forgeNames && project.name != 'fabric') {
             if (line.contains('wrapoperation.Operation;')) return null
             line = line.replace('com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation', 'org.spongepowered.asm.mixin.injection.Redirect')
                     .replace('@WrapOperation', '@Redirect')
@@ -138,3 +150,9 @@ def decorating = tasks.register('generateDecorating', Sync) {
     }
 }
 sourceSets.main.java.srcDir decorating
+
+if (rootProject.name != 'krispaintingtweaks-legacy') {
+    ext.artTarget = mc
+    ext.artLoader = project.name == 'fabric' ? 'fabric' : forgeNames ? 'forge' : 'neoforge'
+    apply from: new File(repo, 'ports/art/art.gradle')
+}

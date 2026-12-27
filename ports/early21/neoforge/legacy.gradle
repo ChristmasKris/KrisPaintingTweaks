@@ -27,6 +27,7 @@ dependencies {
         compileOnly "net.neoforged.fancymodloader:language-java:${fml}@jar"
         compileOnly 'net.neoforged:neoforgespi:8.0.0@jar'
     }
+    if (fml.startsWith('2.')) compileOnly "net.neoforged.fancymodloader:spi:${fml}@jar"
     // Loom adds environment annotations to its mapped Minecraft jar. These are only needed at compile time.
     compileOnly 'net.fabricmc:fabric-loader:0.19.5@jar'
     compileOnly 'net.fabricmc:sponge-mixin:0.13.4+mixin.0.8.5@jar'

@@ -13,7 +13,7 @@ legacyForge {
         gameTestServer {
             server()
             sourceSet = sourceSets.gametest
-            gameDirectory = file('build/run/gameTestFlat')
+            gameDirectory = layout.buildDirectory.dir('run/gameTestFlat').get().asFile
             systemProperty 'forge.gameTestServer', 'true'
             systemProperty 'forge.enabledGameTestNamespaces', 'krispaintingtweaks'
         }
@@ -28,7 +28,7 @@ legacyForge {
 
 tasks.named('runGameTestServer') {
     doFirst {
-        def dir = file('build/run/gameTestFlat')
+        def dir = layout.buildDirectory.dir('run/gameTestFlat').get().asFile
         dir.mkdirs()
         new File(dir, 'server.properties').text = '''server-ip=127.0.0.1
 server-port=0
@@ -40,7 +40,7 @@ simulation-distance=3
 '''
     }
     doLast {
-        def log = file('build/run/gameTestFlat/logs/latest.log')
+        def log = layout.buildDirectory.file('run/gameTestFlat/logs/latest.log').get().asFile
         if (!log.exists() || !log.text.contains('Verified independent cycles and NBT')) {
             throw new GradleException('Server painting placement test did not finish')
         }
@@ -48,7 +48,7 @@ simulation-distance=3
 }
 
 def tests = tasks.register('prepareTests', Sync) {
-    inputs.file file('gametest.gradle')
+    inputs.file new File(repo, 'ports/neo1201/gametest.gradle')
     from new File(shared, 'test')
     into layout.buildDirectory.dir('generated/sources/test')
     filter { String line ->

@@ -11,10 +11,11 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_ID = 'krispaintingtweaks'
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 RELEASES = ROOT / 'build' / 'releases' / VERSION
 WRAPPER = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
 FAMILIES = {
+    'legacy': ['1.16.5', '1.17.1', '1.18', '1.18.1', '1.18.2', '1.19', *(f'1.19.{n}' for n in range(1, 5))],
     'early21': ['1.20', *(f'1.20.{n}' for n in range(1, 7)), '1.21', *(f'1.21.{n}' for n in range(1, 5))],
     'late21': [f'1.21.{n}' for n in range(5, 12)],
     'early26': ['26.1', '26.1.1', '26.1.2', '26.2'],
@@ -24,18 +25,21 @@ TARGETS = {mc: family for family, versions in FAMILIES.items() for mc in version
 
 
 def filename(mc, loader):
-    label = {'fabric': 'Fabric-Quilt', 'neoforge': 'NeoForge'}[loader]
+    label = {'fabric': 'Fabric-Quilt', 'neoforge': 'NeoForge', 'forge': 'Forge'}[loader]
     return f'KrisPaintingTweaks-{label}-{VERSION}+{mc}.jar'
 
 
 def build(mc, loader, family):
     command = [str(WRAPPER), '--console=plain', '--max-workers', '3', f'-Pmc={mc}',
                '--project-cache-dir', str(ROOT / '.gradle/matrix' / family / mc / loader)]
+    if family == 'neo1201' or loader == 'forge':
+        jdks = sorted((ROOT / 'work/early21/temurin').glob('jdk-17*'))
+        if mc == '1.17.1':
+            jdks.extend(sorted((ROOT / 'work/legacy130/temurin16').glob('jdk-16*')))
+        if jdks:
+            command.append('-Porg.gradle.java.installations.paths=' + ','.join(map(str, jdks)))
     if family == 'neo1201':
         command.extend(['-p', str(ROOT / 'ports' / family), 'releaseJar'])
-        jdks = sorted((ROOT / 'work/early21/temurin').glob('jdk-17*'))
-        if jdks:
-            command.append(f'-Porg.gradle.java.installations.paths={jdks[-1]}')
     elif family != 'root':
         command.extend(['-p', str(ROOT / 'ports' / family), f'-Ploader={loader}', f':{loader}:releaseJar'])
     else:
@@ -44,7 +48,9 @@ def build(mc, loader, family):
 
 
 def source_file(mc, loader, family, collect):
-    if family != 'root':
+    if family == 'legacy':
+        directory = ROOT / 'work' / 'legacy130' / 'releases' / mc
+    elif family != 'root':
         directory = ROOT / 'work' / family / 'releases' / mc
     elif collect:
         directory = ROOT / 'build/libs' if mc == '26.3' else ROOT / 'build/matrix' / mc
@@ -63,8 +69,8 @@ def require(condition, message):
 
 def validate(path, mc, loader):
     release = f'{VERSION}+{mc}'
-    java17 = mc in ('1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4')
-    major = 69 if mc.startswith('26.') else 61 if java17 else 65
+    java17 = mc in FAMILIES['legacy'] or mc in ('1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4')
+    major = 60 if mc == '1.17.1' else 69 if mc.startswith('26.') else 61 if java17 else 65
     with ZipFile(path) as jar:
         names = jar.namelist()
         require(len(names) == len(set(names)) and jar.testzip() is None, 'Corrupt archive or duplicate entry')
@@ -85,20 +91,26 @@ def validate(path, mc, loader):
                 'Missing map lighting setting')
         require({'PaintingPlacementMixin', 'PaintingInteractionMixin', 'PaintingDamageMixin',
                  'PaintingDropMixin'} <= set(mixins['mixins']), 'Missing painting interaction mixins')
-        if java17 and loader == 'neoforge':
+        if java17 and loader != 'fabric':
             require('kris/paintingtweaks/client/PreviewLabel.class' in names, 'Missing HUD event listener')
         else:
             require('client.PreviewLabelMixin' in mixins['client'], 'Missing preview label')
         require({'client.PlacementPreviewMixin', 'client.ActionInputMixin',
-                 'client.ActionUseMixin', 'client.DebugScreenOverlayMixin'} <= set(mixins['client']),
-                'Missing preview, input or debug mixins')
+                 'client.ActionUseMixin', 'client.DebugScreenOverlayMixin', 'client.ArtSlotsMixin',
+                 'client.ArtTooltipMixin', 'client.ArtReloadMixin'} <= set(mixins['client']),
+                'Missing preview, artwork, input or debug mixins')
         for cls in ('ActionNetwork', 'ActionPacket', 'PlayerActions', 'client/ActionClient', 'client/TweakKeys',
-                    'client/SettingsScreen', 'client/PlacementPreview', 'client/PreviewShape', 'client/PreviewSizes'):
+                    'client/SettingsScreen', 'client/PlacementPreview', 'client/PreviewShape', 'client/PreviewSizes',
+                    'client/ArtGraphics', 'client/ArtCache', 'client/ArtPng', 'client/ArtTextures',
+                    'client/ArtMetadata', 'client/ArtTooltip', 'client/ArtBrand', 'client/InteractionGuard'):
             require(f'kris/paintingtweaks/{cls}.class' in names, f'Missing {cls}')
         for field in ('cyclePaintings', 'preservePainting', 'repeatPainting', 'showPaintingDimensions',
-                      'showFramedMapInfo', 'placementPreview', 'preview3D'):
+                      'showFramedMapInfo', 'placementPreview', 'preview3D', 'brushCycling', 'brushItem',
+                      'brushDurability', 'brushParticles', 'inventoryArt', 'artResolution', 'tooltipArt',
+                      'tooltipResolution', 'paintingProtection', 'mapRemovalProtection', 'mapRotationProtection',
+                      'protectionItems', 'confirmMillis'):
             require(field.encode() in config, f'Missing setting {field}')
-        for key in ('cycle', 'preserve', 'repeat', 'dimensions', 'maps', 'preview'):
+        for key in ('cycle', 'preserve', 'repeat', 'dimensions', 'maps', 'preview', 'guard', 'artHover'):
             require(lang.get(f'key.{MOD_ID}.{key}'), f'Missing key name {key}')
         for mixin in mixins['mixins'] + mixins['client']:
             name = (mixins['package'] + '.' + mixin).replace('.', '/') + '.class'
@@ -115,7 +127,8 @@ def validate(path, mc, loader):
                     'Incorrect Fabric ID, version or environment')
             require(data['depends']['minecraft'] in ([mc, '~26.3'] if mc == '26.3' else [mc]),
                     'Incorrect Fabric game requirement')
-            require(('fabric-api' in data['depends']) == (not mc.startswith('26.4')), 'Incorrect API requirement')
+            api = 'fabric' if mc in ('1.16.5', '1.17.1', '1.18', '1.18.1', '1.19', '1.19.1') else 'fabric-api'
+            require((api in data['depends']) == (not mc.startswith('26.4')), 'Incorrect API requirement')
             if mc.startswith('26.4'):
                 require({'ActionCodecMixin', 'ActionJoinMixin', 'ServerActionPacketMixin'} <= set(mixins['mixins'])
                         and {'client.ActionKeysMixin', 'client.ClientActionPacketMixin'} <= set(mixins['client']),
@@ -133,10 +146,10 @@ def validate(path, mc, loader):
                 meta = 'META-INF/mods.toml'
             data = tomllib.loads(jar.read(meta).decode('utf-8'))
             mod = data['mods'][0]
-            require(mod['modId'] == MOD_ID and mod['version'] == release, 'Incorrect NeoForge ID or version')
+            require(mod['modId'] == MOD_ID and mod['version'] == release, f'Incorrect {loader} ID or version')
             deps = {d['modId']: d.get('versionRange') for d in data['dependencies'][MOD_ID]}
             require(deps['minecraft'] == ('[26.3,26.4)' if mc == '26.3' else f'[{mc}]'),
-                    'Incorrect NeoForge game requirement')
+                    f'Incorrect {loader} game requirement')
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -144,7 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('versions', nargs='*', help='Exact Minecraft releases, for example 1.21.5 26.4.1')
     parser.add_argument('--all', action='store_true', help='Process every supported release')
-    parser.add_argument('--loader', choices=['fabric', 'neoforge'], help='Fabric also supplies Quilt')
+    parser.add_argument('--loader', choices=['fabric', 'neoforge', 'forge'], help='Fabric also supplies Quilt')
     parser.add_argument('--collect', action='store_true', help='Validate and copy existing build results')
     args = parser.parse_args()
     if args.all == bool(args.versions):
@@ -155,11 +168,17 @@ def main():
         parser.error(f'Unknown releases: {sorted(unknown)}')
     sums = []
     for mc in versions:
-        for loader in ([args.loader] if args.loader else ['fabric', 'neoforge']):
-            if loader == 'neoforge' and mc == '1.20':
-                if args.loader and not args.all:
-                    parser.error('NeoForge did not exist for 1.20')
-                continue
+        loaders = ['fabric']
+        if mc in FAMILIES['legacy']:
+            if mc != '1.16.5':
+                loaders.append('forge')
+        elif mc != '1.20':
+            loaders.append('neoforge')
+        if args.loader and args.loader not in loaders:
+            if not args.all:
+                parser.error(f'{args.loader} is not supported for {mc}')
+            continue
+        for loader in ([args.loader] if args.loader else loaders):
             family = TARGETS[mc]
             if loader == 'neoforge' and mc == '1.20.1':
                 family = 'neo1201'

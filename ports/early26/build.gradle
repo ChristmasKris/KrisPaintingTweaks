@@ -15,7 +15,7 @@ ext.repo = file('../..')
 
 subprojects {
     apply plugin: 'java-library'
-    version = "1.2.0+${minecraft}"
+    version = "1.3.0+${minecraft}"
     group = 'kris.paintingtweaks'
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory = file("build/$minecraft")
@@ -53,6 +53,13 @@ subprojects {
             filesMatching('**/ActionTest.java') {
                 filter { it.replace('setPermanentlyInvulnerable(', 'setInvulnerable(') }
             }
+            filesMatching('**/TweakKeys.java') {
+                filter { line ->
+                    line.replace('InputConstants.isKeyDown(code)', 'InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), code)')
+                        .replace('(org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null) & (1 << (code - 1))) != 0',
+                                'org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), code) == 1')
+                }
+            }
             if (firstDrop) {
                 // In 26.1 the extraction phase belongs to LevelRenderer and the HUD to Gui.
                 filesMatching('**/PlacementPreviewMixin.java') {
@@ -63,7 +70,7 @@ subprojects {
                             .replace('"extractGizmos"', '"extractLevel"')
                     }
                 }
-                filesMatching('**/PreviewLabelMixin.java') {
+                filesMatching(['**/PreviewLabelMixin.java', '**/ArtHotbarMixin.java']) {
                     filter { String line ->
                         line.replace('gui.Hud;', 'gui.Gui;')
                             .replace('Hud.class', 'Gui.class')

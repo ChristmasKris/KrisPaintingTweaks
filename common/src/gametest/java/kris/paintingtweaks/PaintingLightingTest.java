@@ -32,6 +32,7 @@ final class PaintingLightingTest {
             smoothLighting.set(true);
             verifyRenderers(client, true);
             verifyLightAverages();
+            verifyStrips();
             int[] square = {0, 0, 0, LightCoordsUtil.pack(12, 4)};
             if (PaintingLighting.frontLight(0, 0, 2, 2, square, 0) != LightCoordsUtil.pack(3, 1)) {
                 throw new AssertionError("The center should blend all four tiles");
@@ -50,6 +51,22 @@ final class PaintingLightingTest {
         } finally {
             config.smoothLighting = previousMod;
             smoothLighting.set(previousLighting);
+        }
+    }
+
+    private static void verifyStrips() {
+        // Odd channel values and a spare array entry catch rounding and edge errors.
+        int[] lights = {0x00EF0001, 0, 0x000300F0, 0x00FF00FF};
+        for (int i = 0; i <= 3; i++) {
+            int a = lights[Math.max(i - 1, 0)];
+            int b = lights[Math.min(i, 2)];
+            int expected = LightCoordsUtil.smoothWeightedBlend(a, a, b, b, 0.25f, 0.25f, 0.25f, 0.25f);
+            for (float edge : new float[] {-0.5f, 0.5f}) {
+                if (PaintingLighting.frontLight(i - 1.5f, edge, 3, 1, lights, 0) != expected
+                        || PaintingLighting.frontLight(edge, i - 1.5f, 1, 3, lights, 0) != expected) {
+                    throw new AssertionError("Incorrect lighting at strip corner " + i);
+                }
+            }
         }
     }
 

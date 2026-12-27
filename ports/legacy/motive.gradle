@@ -1,0 +1,96 @@
+sourceSets.main.java.exclude('**/NamedTagAccessor.java')
+processResources.filesMatching('krispaintingtweaks.mixins.json') {
+    filter { String line ->
+        if (line.contains('NamedTagAccessor')) return null
+        oldest ? line.replace('JAVA_17', 'JAVA_16') : line
+    }
+}
+tasks.named('generateJava', Sync) {
+    from rootProject.file('motive')
+    if (oldest) from rootProject.file('oldest')
+}
+tasks.withType(Sync).configureEach {
+    if (name in ['generateJava', 'generateDecorating', 'portTests', 'prepareTests', 'generateArt']) {
+        inputs.file rootProject.file('motive.gradle')
+        filter { String line ->
+            if (line.contains('import kris.paintingtweaks.mixin.client.NamedTagAccessor;')) return null
+            if (line.contains('import net.minecraft.core.UUIDUtil;') ||
+                    line.contains('import net.minecraft.tags.PaintingVariantTags;')) return null
+            if (mc != '1.18.2') {
+                line = line.replace('abstract boolean startAttack()', 'abstract void startAttack()')
+                        .replace('guardAttack(CallbackInfoReturnable<Boolean> cir)', 'guardAttack(CallbackInfo cir)')
+                        .replace('false, false)) cir.setReturnValue(false);', 'false, false)) cir.cancel();')
+            }
+            if (oldest) {
+                line = line.replace('.color(argb)', '.color(argb >>> 16 & 255, argb >>> 8 & 255, argb & 255, argb >>> 24)')
+                        .replace('ItemRenderer renderer, int z)', 'ItemRenderer renderer, int z, net.minecraft.client.renderer.texture.TextureManager textures)')
+                if (line.contains('.with(')) {
+                    line = line.replaceAll(/(new Vec3\([^)]*\)|cell\.getCenter\(\)|low|high|a|c|point)\.with\(/, 'PreviewPoint.with($1, ')
+                    if (line.contains('.with(Axis.Y')) {
+                        line = line.replace('PreviewPoint.with(', 'PreviewPoint.with(PreviewPoint.with(').replace('.with(Axis.Y', ', Axis.Y')
+                    }
+                }
+            }
+            def access = 'kris.paintingtweaks.MotiveAccess'
+            line = line.replace('org.slf4j.LoggerFactory.getLogger', 'org.apache.logging.log4j.LogManager.getLogger')
+                    .replace('net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory', 'net.minecraftforge.client.ConfigGuiHandler.ConfigGuiFactory')
+                    .replace('ConfigScreenFactory.class', 'ConfigGuiFactory.class')
+                    .replace('new ConfigScreenFactory(', 'new ConfigGuiFactory(')
+                    .replace('LocalPlayer player, InteractionHand hand, BlockHitResult hit,', 'LocalPlayer player, net.minecraft.client.multiplayer.ClientLevel level, InteractionHand hand, BlockHitResult hit,')
+                    .replace('net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent', 'net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent')
+                    .replace('net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent', 'net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent')
+                    .replace('net.minecraftforge.client.event.RegisterKeyMappingsEvent', 'net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent')
+                    .replace('RegisterKeyMappingsEvent event', 'FMLClientSetupEvent event')
+                    .replace('RegisterClientTooltipComponentFactoriesEvent event', 'FMLClientSetupEvent event')
+                    .replace('event.register(ArtTooltip.class, art -> art);', 'event.enqueueWork(() -> net.minecraftforge.client.MinecraftForgeClient.registerTooltipComponentFactory(ArtTooltip.class, art -> art));')
+                    .replace('event::register);', 'net.minecraftforge.client.ClientRegistry::registerKeyBinding);')
+                    .replace('client.level.registryAccess().registryOrThrow(Registry.PAINTING_VARIANT_REGISTRY)', 'Registry.MOTIVE')
+                    .replace('Resource resource = locate(client.getResourceManager(), asset);', 'var manager = client.getResourceManager();')
+                    .replace('if (resource != null) WORKER.execute(', 'WORKER.execute(')
+                    .replace('try (var stream = resource.open()) {', 'try (var resource = locate(manager, asset); var stream = resource.getInputStream()) {')
+                    .replace('ResourceManager manager, ResourceLocation asset) {', 'ResourceManager manager, ResourceLocation asset) throws IOException {')
+                    .replace('var streamed = manager.getResource(new ResourceLocation(asset.getNamespace(), "textures/painting_streamed/" + asset.getPath() + ".png"));',
+                             'var streamed = new ResourceLocation(asset.getNamespace(), "textures/painting_streamed/" + asset.getPath() + ".png");')
+                    .replace('if (streamed.isPresent()) return streamed.get();', 'if (manager.hasResource(streamed)) return manager.getResource(streamed);')
+                    .replace(' + ".png")).orElse(null);', ' + ".png"));')
+                    .replace('net.minecraft.network.chat.contents.TranslatableContents', 'net.minecraft.network.chat.TranslatableComponent')
+                    .replace('line.getContents() instanceof TranslatableContents', 'line instanceof TranslatableComponent')
+                    .replace('registry.getTag(PaintingVariantTags.PLACEABLE).orElse(null)', access + '.ALL')
+                    .replace('((NamedTagAccessor) tag).krispaintingtweaks$contents()', 'tag')
+                    .replace('variants.getTagOrEmpty(PaintingVariantTags.PLACEABLE)', access + '.ALL')
+                    .replace(' && fixed.is(PaintingVariantTags.PLACEABLE)', '')
+                    .replace('server.registryAccess().registryOrThrow(Registry.PAINTING_VARIANT_REGISTRY)', 'Registry.MOTIVE')
+                    .replace('level.registryAccess().registryOrThrow(Registry.PAINTING_VARIANT_REGISTRY)', 'Registry.MOTIVE')
+                    .replace('Registry.PAINTING_VARIANT_REGISTRY', 'Registry.MOTIVE_REGISTRY')
+                    .replace('PaintingVariant', 'Motive')
+                    .replace('import net.minecraft.core.Holder;', 'import kris.paintingtweaks.MotiveAccess.Design;')
+                    .replace('Holder<Motive>', 'Design')
+                    .replace('registry.getHolder(net.minecraft.resources.ResourceKey.create(Registry.MOTIVE_REGISTRY, id))', access + '.find(id)')
+                    .replace('"variant"', '"Motive"')
+                    .replace('new Painting(level, anchor, face, holder)', 'new ' + access + '.Probe(level, anchor, face, holder)')
+                    .replace('if (!inPlace && !spawn.getAsBoolean()) return false;',
+                             'if (inPlace) ' + access + '.sync(painting); else if (!spawn.getAsBoolean()) return false;')
+                    .replace('frame.hasFramedMap()', 'frame.getItem().is(net.minecraft.world.item.Items.FILLED_MAP)')
+                    .replace('frame.getFramedMapId().isPresent() ? frame.getFramedMapId().getAsInt() : null', 'net.minecraft.world.item.MapItem.getMapId(frame.getItem())')
+                    .replace('.getCenter().relative(painting.getDirection(), 0.08)', '.getCenter().add(net.minecraft.world.phys.Vec3.atLowerCornerOf(painting.getDirection().getNormal()).scale(0.08))')
+                    .replace('Vec3.atCenterOf(wall).relative(Direction.NORTH, 0.5)', 'Vec3.atCenterOf(wall).add(0, 0, -0.5)')
+                    .replace('net.minecraft.network.chat.Component.', 'Component.')
+                    .replace('Component.literal(', 'new net.minecraft.network.chat.TextComponent(')
+                    .replace('Component.translatable(', 'new net.minecraft.network.chat.TranslatableComponent(')
+                    .replace('((kris.paintingtweaks.mixin.VariantSetter) painting).krispaintingtweaks$setVariant(', access + '.set(painting, ')
+                    .replace('((kris.paintingtweaks.mixin.VariantSetter) probe).krispaintingtweaks$setVariant(', access + '.set(probe, ')
+            if (oldest && project.name == 'forge') {
+                // Forge 37 delegates getKey to its own registry, but inherits an
+                // empty getResourceKey lookup. Ignore the fallback motive for unknown entries.
+                line = line.replace('Registry.MOTIVE.getResourceKey(value)',
+                            'Optional.ofNullable(Registry.MOTIVE.getKey(value)).filter(id -> Registry.MOTIVE.get(id) == value).map(id -> ResourceKey.create(Registry.MOTIVE_REGISTRY, id))')
+                        .replace('net.minecraftforge.client.ConfigGuiHandler.', 'net.minecraftforge.fmlclient.ConfigGuiHandler.')
+                        .replace('net.minecraftforge.client.ClientRegistry', 'net.minecraftforge.fmlclient.registry.ClientRegistry')
+                        .replace('net.neoforged.neoforge.network.NetworkRegistry;', 'net.minecraftforge.fmllegacy.network.NetworkRegistry;')
+                        .replace('net.neoforged.neoforge.network.simple.SimpleChannel;', 'net.minecraftforge.fmllegacy.network.simple.SimpleChannel;')
+                        .replace('net.neoforged.neoforge.network.PacketDistributor;', 'net.minecraftforge.fmllegacy.network.PacketDistributor;')
+            }
+            line.replaceAll(/(\w+)\.getVariant\(\)/, access + '.current($1)')
+        }
+    }
+}

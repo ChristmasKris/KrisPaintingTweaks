@@ -21,6 +21,15 @@ public final class PaintingLighting {
         // Each shared corner samples the same adjacent tiles. At the perimeter, repeat the edge tile.
         int cornerX = (int) (x + width * 0.5f);
         int cornerY = (int) (y + height * 0.5f);
+        // On a one-tile strip both rows or both columns are identical.
+        // Average the two distinct samples once, including along the ends.
+        if (width == 1 || height == 1) {
+            int index = width == 1 ? cornerY : cornerX;
+            int last = Math.max(width, height) - 1;
+            int a = tileLights[Math.max(index - 1, 0)] & LIGHT_CHANNELS;
+            int b = tileLights[Math.min(index, last)] & LIGHT_CHANNELS;
+            return ((a + b) >>> 1) & LIGHT_CHANNELS;
+        }
         int left = Math.max(0, cornerX - 1);
         int right = Math.min(width - 1, cornerX);
         int lowerRow = Math.max(0, cornerY - 1) * width;

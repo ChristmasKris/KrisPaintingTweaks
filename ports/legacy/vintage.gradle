@@ -1,0 +1,69 @@
+sourceSets.main.java.exclude('**/PreviewFill.java')
+tasks.named('generateJava', Sync) {
+    from(new File(repo, 'ports/legacy/before193')) { include '**/PreviewFill.java'; rename 'PreviewFill.java', 'LegacyFill.java' }
+    from rootProject.file('oldest')
+}
+tasks.withType(Sync).configureEach {
+    if (name in ['generateJava','generateDecorating','generateArt']) {
+        inputs.file rootProject.file('vintage.gradle')
+        filter {String line ->
+            if (line.contains('import net.minecraft.world.entity.decoration.GlowItemFrame;') ||
+                line.contains('SavedData.Factory<') || line.contains('PaintingRotation::new, RotationStorage::load')) return null
+            if(line.contains('abstract class WorldRotation extends SavedData'))return line + '''
+    WorldRotation() { super(RotationStorage.ID); }'''
+            if(line.contains('public final class PaintingRotation extends WorldRotation'))return line + '''
+    @Override public void load(net.minecraft.nbt.CompoundTag tag) {
+        var restored = CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).result().orElseGet(PaintingRotation::new);
+        players.clear();
+        players.putAll(restored.players);
+    }'''
+            line = line.replace(' || frame instanceof GlowItemFrame','').replace('frame instanceof GlowItemFrame || ', '')
+                .replace('private static final String ID = PaintingTweaks.MOD_ID','static final String ID = PaintingTweaks.MOD_ID')
+                .replace('computeIfAbsent(FACTORY, ID)', 'computeIfAbsent(PaintingRotation::new, ID)')
+                .replace('org.slf4j.Logger', 'org.apache.logging.log4j.Logger')
+                .replace('LoggerFactory', 'LogManager')
+                .replace('painting.isRemoved()', 'painting.removed')
+                .replace('repeat(LocalPlayer player, InteractionHand hand,', 'repeat(LocalPlayer player, net.minecraft.client.multiplayer.ClientLevel level, InteractionHand hand,')
+                .replace('player.mayInteract(player.getLevel(), ', 'player.getLevel().mayInteract(player, ')
+                .replace('player.getAbilities()', 'player.abilities')
+                .replace('ParticleTypes.WAX_OFF', 'ParticleTypes.CRIT')
+                .replace('MapItem.getSavedData(id, client.level)', 'MapItem.getSavedData(frame.getItem(), client.level)')
+                .replace('Integer id = net.minecraft.world.item.MapItem.getMapId(frame.getItem());','if (frame.getItem().getItem() != net.minecraft.world.item.Items.FILLED_MAP) return List.of(); Integer id = net.minecraft.world.item.MapItem.getMapId(frame.getItem());')
+                .replace('ItemStack.isSameItemSameTags(stack, lastStack)', '(stack.getItem() == lastStack.getItem() && ItemStack.tagMatches(stack, lastStack))')
+                .replace('InputConstants.KEY_LSHIFT','340').replace('InputConstants.KEY_RSHIFT','344')
+                .replaceAll(/s\.withColor\((0x\w+)\)/, 's.withColor(net.minecraft.network.chat.TextColor.fromRgb($1))')
+                .replace('DefaultVertexFormat.POSITION_COLOR_NORMAL', 'DefaultVertexFormat.POSITION_COLOR')
+                .replace('VertexFormat.Mode.LINES','org.lwjgl.opengl.GL11.GL_LINES')
+                .replace('VertexFormat.Mode.QUADS','org.lwjgl.opengl.GL11.GL_QUADS')
+                .replace('.color(argb)', '.color(argb >>> 16 & 255, argb >>> 8 & 255, argb & 255, argb >>> 24)')
+                .replace('.normal(pose.normal(), nx, ny, nz)', '')
+                .replace('POSITION_COLOR_SHADER.', 'NO_TEXTURE.')
+                .replace('PreviewFill', 'LegacyFill')
+                .replaceAll(/(stack|held|item|frame\.getItem\(\)|player\.getItemInHand\(hand\))\.is\(((?:net\.minecraft\.world\.item\.)?Items\.\w+)\)/, '($1.getItem() == $2)')
+            if (line.contains('.with(')) {
+                line = line.replaceAll(/(new Vec3\([^)]*\)|cell\.getCenter\(\)|low|high|a|c|point)\.with\(/, 'PreviewPoint.with($1, ')
+                if (line.contains('.with(Axis.Y')) {
+                    line = line.replace('PreviewPoint.with(', 'PreviewPoint.with(PreviewPoint.with(').replace('.with(Axis.Y', ', Axis.Y')
+                }
+            }
+            return line
+        }
+    }
+}
+
+// 1.16 has no ClientTooltipComponent. Draw the preview in reserved text rows.
+sourceSets.main.java.srcDir rootProject.file('vintage')
+tasks.named('generateArt', Sync) {
+    exclude '**/ArtTooltip.java', '**/ArtTooltipFactoryMixin.java', '**/ArtTooltipMixin.java'
+    filter { String line ->
+        if (line.contains('RenderSystem.setShader(')) return '        com.mojang.blaze3d.systems.RenderSystem.color4f(1f, 1f, 1f, 1f);'
+        if (line.contains('RenderSystem.setShaderTexture(')) return '        Minecraft.getInstance().getTextureManager().bind(icon);'
+        line.replace('ItemStack;IIII)V', 'ItemStack;II)V')
+                .replace('int seed, int depth, CallbackInfo ci', 'CallbackInfo ci')
+                .replace('depth + Math.round(((ItemRenderer)', 'Math.round(((ItemRenderer)')
+    }
+}
+processResources.inputs.file rootProject.file('vintage.gradle')
+processResources.filesMatching('krispaintingtweaks.mixins.json') {
+    filter { it.replace('"client.ArtTooltipFactoryMixin"', '"client.ArtScreenMixin"') }
+}

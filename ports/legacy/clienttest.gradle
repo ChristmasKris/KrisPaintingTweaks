@@ -1,0 +1,64 @@
+import java.time.Duration
+
+sourceSets.gametest.java.srcDir rootProject.file('clienttest')
+if (project.name == 'fabric') {
+    // Early Fabric API modules depend on a second, much older Loader.
+    configurations.modRuntimeOnly.exclude group: 'net.fabricmc', module: 'fabric-loader'
+    dependencies {
+        gametestImplementation sourceSets.main.output
+        modRuntimeOnly fabricApi.module('fabric-screen-api-v1', rootProject.api)
+        modRuntimeOnly fabricApi.module('fabric-resource-loader-v0', rootProject.api)
+        runtimeOnly 'me.shedaniel.cloth:basic-math:0.6.1'
+        modRuntimeOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth}") { transitive = false }
+        modRuntimeOnly("com.terraformersmc:modmenu:${menu}") { transitive = false }
+    }
+    tasks.named('runGameTestServer') {
+        doFirst {
+            def testDir = "build/${mc}/game-test" + (gradle.startParameter.projectCacheDir ? '-matrix' : '')
+            file("${testDir}/reports").mkdirs()
+        }
+    }
+    loom.runs {
+        clientTest {
+            client()
+            source sourceSets.gametest
+            runDir "build/${mc}/client-test"
+            vmArg '-XX:ActiveProcessorCount=3'
+            vmArg '-Xmx1800m'
+            vmArg '-Djava.awt.headless=true'
+            vmArg '-Dfabric.loader.disableGui=true'
+            programArgs '--width', '640', '--height', '400'
+        }
+    }
+    processGametestResources.inputs.file rootProject.file('clienttest.gradle')
+    processGametestResources.filesMatching('fabric.mod.json') {
+        filter { it.replace('"entrypoints": {', '"entrypoints": {\n    "client": ["kris.paintingtweaks.client.FabricClientTest"],') }
+    }
+} else {
+    dependencies {
+        modRuntimeOnly "me.shedaniel.cloth:cloth-config-forge:${cloth}"
+    }
+    if (mc in ['1.17.1', '1.18', '1.18.1']) {
+        legacyForge.runs.configureEach {
+            jvmArgument '--add-opens=java.base/java.lang.invoke=cpw.mods.securejarhandler'
+        }
+    }
+    legacyForge.runs.gameTestServer {
+        jvmArgument '-XX:ActiveProcessorCount=3'
+        jvmArgument '-Xmx1500m'
+    }
+    legacyForge.runs.clientTest {
+        gameDirectory = file("build/${mc}/client-test")
+        jvmArgument '-XX:ActiveProcessorCount=3'
+        jvmArgument '-Xmx1800m'
+    }
+}
+tasks.named('runClientTest') {
+    timeout = Duration.ofMinutes(7)
+    doLast {
+        def log = file("build/${mc}/client-test/logs/latest.log")
+        if (!log.exists() || !log.text.contains('Legacy settings, artwork cache and tooltip checks passed')) {
+            throw new GradleException('Legacy client tests did not finish')
+        }
+    }
+}

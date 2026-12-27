@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PaintingVariantTags;
 import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -102,11 +103,23 @@ public final class PaintingRotation extends SavedData {
         return true;
     }
 
+    public static boolean isBrush(ItemStack held) {
+        var config = PaintingTweaksConfig.get();
+        if (!config.brushCycling || held.isEmpty()) return false;
+        var id = config.brushItem.trim();
+        if (!id.contains(":")) id = "minecraft:" + id;
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString().equals(id);
+    }
+
     public static boolean cycle(ServerPlayer player, Painting painting) {
         var config = PaintingTweaksConfig.get();
         var held = player.getMainHandItem();
-        if (!held.isEmpty() && (config.cycleEmptyHand || !held.is(Items.PAINTING))) return false;
-        if (!PlayerActions.cycle(player) || !player.mayBuild() || player.isSpectator()
+        boolean brush = isBrush(held) && PlayerActions.brush(player);
+        if (!brush) {
+            if (!held.isEmpty() && (config.cycleEmptyHand || !held.is(Items.PAINTING))) return false;
+            if (!PlayerActions.cycle(player)) return false;
+        }
+        if (!player.mayBuild() || player.isSpectator()
                 || painting.isRemoved() || painting.isInvulnerable() || painting.level() != player.level()) {
             return false;
         }
@@ -118,6 +131,16 @@ public final class PaintingRotation extends SavedData {
             }
         }
         if (!advance(player.level().getServer(), player.getUUID(), painting, null)) return false;
+        if (brush) {
+            if (config.brushDurability && !player.getAbilities().instabuild && held.isDamageableItem()) {
+                held.hurtAndBreak(1, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            }
+            if (config.brushParticles) {
+                var center = painting.getBoundingBox().getCenter().relative(painting.getDirection(), 0.08);
+                player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.WAX_OFF,
+                        center.x, center.y, center.z, 6, 0.15, 0.15, 0.15, 0.02);
+            }
+        }
         if (config.cycleSound) painting.playPlacementSound();
         if (config.cycleFeedback) {
             player.sendOverlayMessage(Component.literal(painting.getVariant().getRegisteredName()));

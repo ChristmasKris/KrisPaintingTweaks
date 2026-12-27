@@ -1,0 +1,9 @@
+/.gradle/
+/build/
+/work/
+/fabric/.gradle/
+/fabric/build/
+/fabric/run/
+/forge/build/
+/forge/.gradle/
+/forge/run/

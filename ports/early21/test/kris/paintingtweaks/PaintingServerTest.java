@@ -126,11 +126,53 @@ public final class PaintingServerTest {
             require(selected.equals(repeated.getVariant()), "Repeat did not match the last design");
             repeated.discard();
             require(saved.equals(PaintingRotation.history(level.getServer(), player.getUUID())), "Explicit or repeat placement advanced cycle");
+            checkBrush(test, player, wall);
         } finally {
             config.cyclePaintings = cycle;
             config.preservePainting = preserve;
             config.repeatPainting = repeat;
             player.setShiftKeyDown(false);
+        }
+    }
+
+    private static void checkBrush(GameTestHelper test, ServerPlayer player, BlockPos wall) {
+        var config = PaintingTweaksConfig.get();
+        boolean enabled = config.brushCycling, wear = config.brushDurability, particles = config.brushParticles;
+        String id = config.brushItem;
+        player.setShiftKeyDown(false);
+        config.cyclePaintings = false;
+        var hand = InteractionHand.MAIN_HAND;
+        var painting = hang(test, player, wall, new ItemStack(Items.PAINTING));
+        try {
+            var initial = painting.getVariant();
+            var brush = new ItemStack(Items.SHEARS);
+            player.setItemInHand(hand, brush);
+            config.brushItem = " shears ";
+            config.brushCycling = false;
+            config.brushParticles = config.brushDurability = true;
+            player.interactOn(painting, hand);
+            require(initial.equals(painting.getVariant()) && brush.getDamageValue() == 0, "Disabled brush changed painting");
+            config.brushCycling = true;
+            player.interactOn(painting, hand);
+            var next = painting.getVariant();
+            require(!initial.equals(next) && brush.getDamageValue() == 1, "Brush did not cycle with durability");
+            config.brushDurability = false;
+            player.interactOn(painting, hand);
+            require(!next.equals(painting.getVariant()) && brush.getDamageValue() == 1, "Free brush action failed");
+            var current = painting.getVariant();
+            player.setItemInHand(hand, new ItemStack(Items.FEATHER));
+            player.interactOn(painting, hand);
+            require(current.equals(painting.getVariant()), "Wrong tool cycled painting");
+            config.brushItem = "minecraft:feather";
+            player.interactOn(painting, hand);
+            require(!current.equals(painting.getVariant()) && player.getMainHandItem().getCount() == 1, "Custom brush failed");
+        } finally {
+            config.brushCycling = enabled;
+            config.brushParticles = particles;
+            config.brushDurability = wear;
+            config.brushItem = id;
+            player.setItemInHand(hand, ItemStack.EMPTY);
+            painting.discard();
         }
     }
 

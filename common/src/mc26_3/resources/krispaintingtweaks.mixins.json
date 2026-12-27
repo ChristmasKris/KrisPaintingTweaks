@@ -20,6 +20,11 @@
     "client.NamedTagAccessor",
     "client.PlacementPreviewMixin",
     "client.PreviewLabelMixin",
+    "client.ArtSlotsMixin",
+    "client.ArtHotbarMixin",
+    "client.ArtTooltipMixin",
+    "client.ArtTooltipFactoryMixin",
+    "client.ArtReloadMixin",
     "client.ActionInputMixin",
     "client.ActionUseMixin"
   ],

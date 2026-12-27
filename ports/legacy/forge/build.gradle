@@ -1,0 +1,83 @@
+plugins {
+    id 'net.neoforged.moddev.legacyforge' version '2.0.150'
+}
+def targets = [
+    '1.19.4': '45.4.0',
+    '1.19.3': '44.1.0',
+    '1.19.2': '43.5.0',
+    '1.19.1': '42.0.9',
+    '1.19':   '41.1.0',
+    '1.18.2': '40.3.0',
+    '1.18.1': '39.1.2',
+    '1.18':   '38.0.17',
+    '1.17.1': '37.1.1'
+]
+def forge = targets[mc]
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+legacyForge {
+    enable {
+        forgeVersion = mc + '-' + forge
+        disableRecompilation = true
+    }
+    mods {
+        krispaintingtweaks { sourceSet sourceSets.main }
+    }
+}
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    modCompileOnly "me.shedaniel.cloth:cloth-config-forge:${cloth}"
+}
+mixin {
+    add sourceSets.main, 'krispaintingtweaks.refmap.json'
+    config 'krispaintingtweaks.mixins.json'
+}
+jar { manifest.attributes 'MixinConfigs': 'krispaintingtweaks.mixins.json' }
+
+apply from: new File(repo, 'ports/early21/sources.gradle')
+if (project.hasProperty('gameTests')) {
+    ext.shared = new File(repo, 'ports/early21')
+    apply from: new File(repo, 'ports/neo1201/gametest.gradle')
+    tasks.named('prepareTests', Sync) {
+        into layout.buildDirectory.dir('generated/tests')
+        if (mc in ['1.17.1', '1.18']) exclude '**/PaintingServerTest.java'
+    }
+    if (mc in ['1.17.1', '1.18']) {
+        // These Forge releases predate the GameTestHolder registration API.
+        tasks.named('runGameTestServer') {
+            onlyIf('This Forge release has no game test server. Use the client test instead.') { false }
+        }
+    }
+}
+sourceSets.main.java.exclude('test/**')
+apply from: rootProject.file('adapt.gradle')
+tasks.named('generateJava', Sync) {
+    from new File(repo, 'ports/neo1201/src/main/java')
+}
+processResources {
+    inputs.file project.buildFile
+    from(new File(repo, 'ports/early21/pack.mcmeta')) {
+        expand packFormat: mc == '1.19.4' ? 13 : mc == '1.19.3' ? 12 : oldest ? 7 : motives ? 8 : 9
+    }
+    from(new File(repo, 'neoforge/src/main/resources')) {
+        filesMatching('META-INF/neoforge.mods.toml') {
+            name = 'mods.toml'
+            expand version: project.version
+            filter { String line ->
+                if (line.contains('[[mixins]]') || line.startsWith('config=')) return null
+                line.replace('type="required"', 'mandatory=true')
+                    .replace('type="optional"', 'mandatory=false\nversionRange="[0,)"')
+                    .replace('loaderVersion="[1,)"', 'loaderVersion="[' + forge.tokenize('.')[0] + ',)"')
+                    .replace('modId="neoforge"', 'modId="forge"')
+                    .replace('[26.3,26.4)', '[' + mc + ']')
+                    .replace('[26.3.0.119,26.4)', '[' + forge + ',)')
+                    .replace('[[mods]]', '[[mods]]\ndisplayTest="IGNORE_ALL_VERSION"')
+            }
+        }
+    }
+    filesMatching('krispaintingtweaks.mixins.json') {
+        filter { String line ->
+            if (line.contains('PreviewLabelMixin') || line.contains('ArtTooltipFactoryMixin')) return null
+            line.replace('"required": true,', '"required": true,\n  "minVersion": "' + (oldest ? '0.8.4' : '0.8.5') + '",\n  "refmap": "krispaintingtweaks.refmap.json",')
+        }
+    }
+}

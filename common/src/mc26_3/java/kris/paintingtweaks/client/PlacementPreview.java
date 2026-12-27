@@ -148,7 +148,7 @@ public final class PlacementPreview {
         return probe.survives();
     }
 
-    private static Holder<PaintingVariant> fixedVariant(ItemStack stack, Registry<PaintingVariant> registry) {
+    static Holder<PaintingVariant> fixedVariant(ItemStack stack, Registry<PaintingVariant> registry) {
         var data = stack.get(DataComponents.ENTITY_DATA);
         if (data != null && data.type() == EntityTypes.PAINTING && data.contains("variant")) {
             var variant = data.copyTagWithoutId().getString("variant").map(Identifier::tryParse).flatMap(registry::get);

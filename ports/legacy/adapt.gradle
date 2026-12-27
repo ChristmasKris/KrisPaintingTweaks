@@ -1,0 +1,121 @@
+if (!vintage && project.hasProperty('gameTests')) apply from: rootProject.file('clienttest.gradle')
+// Brushes were added in Minecraft 1.20. Earlier versions use a configurable feather.
+processResources.inputs.file rootProject.file('adapt.gradle')
+processResources.filesMatching('**/en_us.json') {
+    filter { String line ->
+        line.replace('Brush cycling', 'Tool cycling')
+            .replace('Cycle with a brush', 'Cycle with a tool')
+            .replace('Brush particles', 'Cycling particles')
+            .replace('when the brush changes', 'when the tool changes')
+            .replace('Hold this item in your main hand.', 'Hold this item in your main hand. Defaults to a feather.')
+    }
+}
+
+processResources.filesMatching('krispaintingtweaks.mixins.json') {
+    filter { it.replace('"client.ArtReloadMixin",', '"client.ArtTexturesAccessor",\n    "client.ArtReloadMixin",') }
+}
+
+ext.artTarget = mc
+ext.artLoader = project.name
+apply from: new File(repo, 'ports/art/art.gradle')
+tasks.named('generateArt', Sync) {
+    from(new File(repo, 'ports/art/gui')) {
+        include '**/ArtHotbarMixin.java', '**/ArtGraphics.java', '**/ArtTooltip.java'
+    }
+    from rootProject.file('art')
+    filter { String line ->
+        // Older TextureManager.release only deletes the GL name. Remove the
+        // cache entry and close its image as well as releasing the GPU texture.
+        if (line.contains('private ArtTextures() {}')) return '''    private ArtTextures() {}
+
+    static void release(net.minecraft.client.renderer.texture.TextureManager textures, ResourceLocation id) {
+        var map = ((kris.paintingtweaks.mixin.client.ArtTexturesAccessor) textures).krispaintingtweaks$textures();
+        if (map.remove(id) instanceof DynamicTexture thumbnail) thumbnail.close();
+    }'''
+        line = line.replace('Minecraft.getInstance().getTextureManager().release(victim.texture);',
+                            'ArtTextures.release(Minecraft.getInstance().getTextureManager(), victim.texture);')
+                   .replace('textures.release(entry.texture);', 'ArtTextures.release(textures, entry.texture);')
+        if (line.contains('gui.blit(icon,')) return '''        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, icon);
+        net.minecraft.client.gui.GuiComponent.blit(gui, x, y, 0f, 0f, width, height, width, height);'''
+        if (mc != '1.19.4') {
+            line = line.replace('ItemRenderer renderer)', 'ItemRenderer renderer, int z)')
+                    .replace('ArtGraphics.draw(gui, icon, left, y + 1, width, height);',
+                            'gui.pushPose(); gui.translate(0, 0, z); ArtGraphics.draw(gui, icon, left, y + 1, width, height); gui.popPose();')
+                    .replace('Lcom/mojang/blaze3d/vertex/PoseStack;', '')
+                    .replace('Lnet/minecraft/world/level/Level;', '')
+                    .replace('PoseStack gui, LivingEntity holder, Level level,', 'LivingEntity holder,')
+                    .replace('ArtGraphics.render(gui, stack, x, y, depth)', 'ArtGraphics.render(null, stack, x, y, depth + Math.round(((ItemRenderer)(Object)this).blitOffset))')
+                    .replace('gui.pushPose();', 'if (gui == null) gui = new PoseStack(); gui.pushPose();')
+        }
+        line.replace('net.minecraft.client.gui.GuiGraphics;', 'com.mojang.blaze3d.vertex.PoseStack;')
+            .replace('int x, int y, GuiGraphics gui)', 'int x, int y, PoseStack gui, net.minecraft.client.renderer.entity.ItemRenderer renderer' + (mc == '1.19.4' ? ')' : ', int z)'))
+            .replace('GuiGraphics gui', 'PoseStack gui')
+            .replace('gui.pose().pushPose();', 'if (gui == null) gui = new PoseStack(); gui.pushPose();')
+            .replace('gui.pose()', 'gui')
+            .replace('gui.fill(', 'net.minecraft.client.gui.GuiComponent.fill(gui, ')
+    }
+}
+
+tasks.withType(Sync).configureEach {
+    if (name in ['generateJava', 'generateDecorating', 'portTests', 'prepareTests', 'generateArt']) {
+        inputs.file rootProject.file('adapt.gradle')
+        filter { String line ->
+            if (line.contains('import net.minecraft.core.HolderLookup;')) return null
+            line = line.replace('minecraft:brush', 'minecraft:feather')
+                    .replace('painting.level()', 'painting.level')
+                    .replace('probe.level()', 'probe.level')
+                    .replace('frame.level()', 'frame.level')
+                    .replace('player.level()', 'player.level')
+                    .replace('player.serverLevel()', 'player.getLevel()')
+                    .replace('net.minecraft.client.gui.GuiGraphics;', 'com.mojang.blaze3d.vertex.PoseStack;')
+                    .replace('GuiGraphics gui, float delta', 'PoseStack gui, float delta')
+                    .replace('gui.guiWidth()', 'mc.getWindow().getGuiScaledWidth()')
+                    .replace('gui.guiHeight()', 'mc.getWindow().getGuiScaledHeight()')
+                    .replace('var poses = gui.pose();', 'var poses = gui;')
+                    .replace('gui.fill(', 'net.minecraft.client.gui.GuiComponent.fill(gui, ')
+                    .replace('gui.drawCenteredString(', 'net.minecraft.client.gui.GuiComponent.drawCenteredString(gui, ')
+            if (mc != '1.19.4') {
+                line = line.replace('id.toLanguageKey("painting", field)', 'net.minecraft.Util.makeDescriptionId("painting", id) + "." + field')
+                        .replace('level.damageSources().playerAttack(', 'net.minecraft.world.damagesource.DamageSource.playerAttack(')
+                        .replace('RenderType.debugQuads()', 'PreviewFill.INSTANCE')
+                        .replace('import net.fabricmc.fabric.api.entity.FakePlayer;', 'import kris.paintingtweaks.FakePlayer;')
+                        .replace('new ServerPlayer(level.getServer(), level, profile);',
+                                before193 && !motives ? 'new ServerPlayer(level.getServer(), level, profile, null);' :
+                                'new ServerPlayer(level.getServer(), level, profile);')
+            }
+            if (mc == '1.19' || oldest) {
+                line = line.replace('.setKeySaveConsumer(', '.setSaveConsumer(')
+                        .replace('.setKeyTooltipSupplier(', '.setTooltipSupplier(')
+            }
+            if (before193) {
+                line = line.replace('SoundEvents.UI_BUTTON_CLICK.value()', 'SoundEvents.UI_BUTTON_CLICK')
+                line = line.replace('org/joml/', 'com/mojang/math/').replace('org.joml.', 'com.mojang.math.')
+                        .replace('import net.minecraft.core.registries.Registries;', 'import net.minecraft.core.Registry;')
+                        .replace('Registries.PAINTING_VARIANT', 'Registry.PAINTING_VARIANT_REGISTRY')
+                        .replace('net.minecraft.core.registries.BuiltInRegistries.ITEM', 'net.minecraft.core.Registry.ITEM')
+                        .replace('client.options.ambientOcclusion().get()', 'Minecraft.useAmbientOcclusion()')
+                        .replace('Minecraft.getInstance().options.ambientOcclusion().get()', 'Minecraft.useAmbientOcclusion()')
+                        .replace('UUIDUtil.STRING_CODEC', 'Codec.STRING.xmap(java.util.UUID::fromString, java.util.UUID::toString)')
+                        .replace('stack.copyWithCount(1)', 'stack.copy()')
+                        .replace('painting.setVariant(', '((kris.paintingtweaks.mixin.VariantSetter) painting).krispaintingtweaks$setVariant(')
+                        .replace('probe.setVariant(', '((kris.paintingtweaks.mixin.VariantSetter) probe).krispaintingtweaks$setVariant(')
+            }
+            line
+        }
+    }
+}
+
+if (mc != '1.19.4') {
+    sourceSets.main.java.srcDir rootProject.file('before193')
+    if (!vintage && project.hasProperty('gameTests') && project.name == 'fabric') {
+        tasks.named('portTests', Sync) { from rootProject.file('test') }
+    }
+}
+if (motives) apply from: rootProject.file('motive.gradle')
+if (!before193 || motives) sourceSets.main.java.exclude('**/VariantSetter.java')
+if (before193 && !motives) {
+    processResources.filesMatching('krispaintingtweaks.mixins.json') {
+        filter { line -> line.replace('"PaintingPlacementMixin",', '"VariantSetter",\n    "PaintingPlacementMixin",') }
+    }
+}

@@ -3,6 +3,7 @@ package kris.paintingtweaks.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import kris.paintingtweaks.ActionPacket;
 import kris.paintingtweaks.PaintingTweaks;
+import kris.paintingtweaks.PaintingRotation;
 import kris.paintingtweaks.PlayerActions;
 import kris.paintingtweaks.config.PaintingTweaksConfig;
 import net.minecraft.client.KeyMapping;
@@ -25,7 +26,8 @@ public final class TweakKeys {
     public static final Identifier GROUP = Identifier.fromNamespaceAndPath(PaintingTweaks.MOD_ID, "decorating");
     public enum Binding {
         CYCLE_PAINTING("cycle"), KEEP_PAINTING("preserve"), REPEAT_PAINTING("repeat"),
-        DIMENSIONS("dimensions"), MAPS("maps"), PREVIEW("preview");
+        DIMENSIONS("dimensions"), MAPS("maps"), PREVIEW("preview"),
+        GUARD("guard"), ART_HOVER("artHover");
 
         final String id;
         private KeyMapping key;
@@ -94,6 +96,34 @@ public final class TweakKeys {
         }
     }
 
+    // Inventory screens consume key events before normal in-game mappings. Poll the
+    // current key only while inspecting a painting with a modifier-only tooltip.
+    public static boolean artHeld() {
+        if (!Minecraft.getInstance().isWindowActive()) return false;
+        if (!Binding.ART_HOVER.bound()) {
+            return keyboardDown(InputConstants.KEY_LSHIFT) || keyboardDown(InputConstants.KEY_RSHIFT);
+        }
+        var binding = Binding.ART_HOVER.current();
+        int code = binding.getValue();
+        if (binding.getType() == InputConstants.Type.MOUSE) {
+            return (org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null) & (1 << (code - 1))) != 0;
+        }
+        return keyboardDown(code);
+    }
+
+    private static boolean keyboardDown(int code) {
+        return code >= 0 && code < 512 && InputConstants.isKeyDown(code);
+    }
+
+    static boolean guardHeld(Player player) {
+        return Binding.GUARD.held(player, false);
+    }
+
+    static Component guardKey() {
+        var binding = Binding.GUARD;
+        return (binding.bound() ? binding.key : Minecraft.getInstance().options.keyShift).getTranslatedKeyMessage();
+    }
+
     public static boolean dimensions() {
         var c = PaintingTweaksConfig.get();
         return c.showPaintingDimensions && Binding.DIMENSIONS.visible(c.dimensionsToggle);
@@ -110,11 +140,12 @@ public final class TweakKeys {
     }
 
     public static void permissions(Player player, byte flags) {
-        if (player == session.get()) allowed = flags & 15;
+        if (player == session.get()) allowed = flags & (CYCLE | REPEAT | PRESERVE | ALLOW_PAINTING | BRUSH);
     }
 
     static void saved() {
         var client = Minecraft.getInstance();
+        InteractionGuard.reset();
         KeyMapping.resetMapping();
         client.options.save();
         for (var binding : Binding.values()) binding.toggled = false;
@@ -133,7 +164,9 @@ public final class TweakKeys {
     public static void input(Minecraft mc, Runnable use, Runnable attack) {
         var player = mc.player;
         if (player == null || mc.getConnection() == null) return;
+        InteractionGuard.input(mc);
         if (session.get() != player) {
+            InteractionGuard.reset();
             session = new WeakReference<>(player);
             allowed = 0;
             queryDelay = 0;
@@ -145,6 +178,8 @@ public final class TweakKeys {
         }
 
         var c = PaintingTweaksConfig.get();
+        Binding.GUARD.pressed();
+        Binding.ART_HOVER.pressed();
         Binding.DIMENSIONS.visual(c.showPaintingDimensions, c.dimensionsToggle);
         Binding.MAPS.visual(c.showFramedMapInfo, c.mapsToggle);
         Binding.PREVIEW.visual(c.placementPreview, c.previewToggle);
@@ -177,9 +212,12 @@ public final class TweakKeys {
     // still selects the target and passes through vanilla and loader checks.
     public static void before(Player player, byte action) {
         cycling = false;
-        if (session.get() != player || (allowed & action) == 0) return;
+        if (session.get() != player) return;
+        if (action == CYCLE && brushEnabled(player)) action = BRUSH;
+        if ((allowed & action) == 0) return;
         var c = PaintingTweaksConfig.get();
         boolean active = switch (action) {
+            case BRUSH -> true;
             case CYCLE -> c.cyclePaintings && canCycle(player)
                     && (shortcut == CYCLE || Binding.CYCLE_PAINTING.held(player, c.cycleShortcut));
             case PRESERVE -> c.preservePainting
@@ -190,8 +228,12 @@ public final class TweakKeys {
         };
         if (active) {
             ActionClient.send(new ActionPacket(action));
-            cycling = action == CYCLE;
+            cycling = action == CYCLE || action == BRUSH;
         }
+    }
+
+    static boolean brushEnabled(Player player) {
+        return (allowed & BRUSH) != 0 && PaintingRotation.isBrush(player.getMainHandItem());
     }
 
     public static boolean consumingUse() {

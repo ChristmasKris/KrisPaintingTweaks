@@ -1,12 +1,12 @@
 // Networking changed at the 1.20.4 and 1.20.5 protocol boundaries.
 def network = new File(repo, 'ports/early21/network')
-def forgeNames = mc == '1.20.1' && project.name != 'fabric'
+def forgeNames = project.name == 'forge' || (mc == '1.20.1' && project.name != 'fabric')
 def fabric = project.name == 'fabric'
 def channel = !fabric && legacy && mc != '1.20.4'
 def payload204 = !fabric && mc == '1.20.4'
 def common = new File(repo, 'common/src/mc26_3/java')
 
-tasks.named(forgeNames ? 'adaptSources' : 'generateJava', Sync).configure {
+tasks.named(forgeNames && project.name != 'forge' ? 'adaptSources' : 'generateJava', Sync).configure {
     inputs.file new File(repo, 'ports/early21/network.gradle')
     from(common) {
         include '**/PlayerActions.java'

@@ -66,7 +66,9 @@ public final class DecorationClientTest implements FabricClientGameTest {
             bind(context, false);
             cycle(context, world, false);
             bind(context, true);
+            brush(context, world);
             information(context, world);
+            protectMap(context, world);
         }
     }
 
@@ -132,7 +134,7 @@ public final class DecorationClientTest implements FabricClientGameTest {
             for (var key : c.options.keyMappings) {
                 if (key.getName().startsWith("key.krispaintingtweaks.")) found++;
             }
-            check(found == 6, "Missing keybindings");
+            check(found == TweakKeys.Binding.values().length, "Missing keybindings");
             var actions = List.of(TweakKeys.Binding.CYCLE_PAINTING, TweakKeys.Binding.KEEP_PAINTING,
                     TweakKeys.Binding.REPEAT_PAINTING);
             for (int i = 0; i < actions.size(); i++) {
@@ -184,6 +186,110 @@ public final class DecorationClientTest implements FabricClientGameTest {
         context.waitFor(c -> c.crosshairPickEntity instanceof Painting);
         check(after.equals(context.computeOnClient(DecorationClientTest::variant)), "Wrong repeated painting");
         System.out.println("Verified cycle, preserve and repeat with " + (sneak ? "sneak" : "custom keys"));
+    }
+
+    private static void brush(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(c -> {
+            var cfg = PaintingTweaksConfig.get();
+            cfg.cyclePaintings = false;
+            cfg.brushCycling = cfg.brushDurability = cfg.brushParticles = true;
+            cfg.brushItem = "minecraft:brush";
+            cfg.paintingProtection = 1;
+            cfg.confirmMillis = 5000;
+            TweakKeys.saved();
+        });
+        world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst()
+                .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BRUSH)));
+        context.waitFor(c -> TweakKeys.brushEnabled(c.player), 100);
+        String before = context.computeOnClient(DecorationClientTest::variant);
+        var input = context.getInput();
+        input.holdKey(o -> o.keyUse);
+        context.waitTicks(16);
+        input.releaseKey(o -> o.keyUse);
+        context.waitTicks(6);
+        context.runOnClient(c -> {
+            check(!before.equals(variant(c)), "Brush failed to cycle independently");
+            check(c.player.getMainHandItem().getDamageValue() == 1, "Holding brush fired more than once");
+        });
+        input.pressKey(o -> o.keyAttack);
+        context.waitTicks(6);
+        context.runOnClient(c -> {
+            check(c.crosshairPickEntity instanceof Painting, "Unconfirmed attack broke painting");
+        });
+        int id = context.computeOnClient(c -> c.crosshairPickEntity.getId());
+        String selected = context.computeOnClient(DecorationClientTest::variant);
+        world.getServer().runOnServer(s -> {
+            var level = s.overworld();
+            var painting = (Painting) level.getEntity(id);
+            var key = painting.getVariant().is(PaintingVariants.KEBAB) ? PaintingVariants.AZTEC : PaintingVariants.KEBAB;
+            painting.setComponent(DataComponents.PAINTING_VARIANT,
+                    level.registryAccess().lookupOrThrow(Registries.PAINTING_VARIANT).getOrThrow(key));
+        });
+        context.waitFor(c -> c.crosshairPickEntity instanceof Painting p && p.getId() == id && !selected.equals(variant(c)), 60);
+        input.pressKey(o -> o.keyAttack);
+        context.waitTicks(6);
+        context.runOnClient(c -> {
+            check(c.crosshairPickEntity instanceof Painting, "Changed artwork inherited attack confirmation");
+            var cfg = PaintingTweaksConfig.get();
+            cfg.paintingProtection = 0;
+            cfg.brushCycling = cfg.brushDurability = cfg.brushParticles = false;
+            TweakKeys.saved();
+        });
+        world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst()
+                .setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+        context.waitFor(c -> c.player.getMainHandItem().isEmpty());
+        System.out.println("Verified brush cycling, held use, durability and painting protection");
+    }
+
+    private static void replaceMap(ClientGameTestContext context, TestSingleplayerContext world) {
+        int id = context.computeOnClient(c -> c.crosshairPickEntity.getId());
+        var previous = context.computeOnClient(c -> ((ItemFrame) c.crosshairPickEntity).getItem().get(DataComponents.MAP_ID));
+        check(previous != null, "Expected a filled map");
+        world.getServer().runOnServer(s -> {
+            var level = s.overworld();
+            var frame = (ItemFrame) level.getEntity(id);
+            frame.setItem(MapItem.create(level, 0, 0, (byte) 2, false, false), false);
+        });
+        context.waitFor(c -> c.crosshairPickEntity instanceof ItemFrame f && f.getId() == id
+                && f.getItem().is(Items.FILLED_MAP) && !previous.equals(f.getItem().get(DataComponents.MAP_ID)), 60);
+    }
+
+    private static void protectMap(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(c -> {
+            var cfg = PaintingTweaksConfig.get();
+            cfg.mapRemovalProtection = cfg.mapRotationProtection = 1;
+            cfg.confirmMillis = 5000;
+        });
+        var input = context.getInput();
+        input.holdKey(o -> o.keyUse);
+        context.waitTicks(16);
+        input.releaseKey(o -> o.keyUse);
+        input.pressKey(o -> o.keyAttack);
+        context.waitTicks(5);
+        input.pressKey(o -> o.keyUse);
+        context.waitTicks(5);
+        context.runOnClient(c -> check(c.crosshairPickEntity instanceof ItemFrame f
+                && f.getRotation() == 5 && f.getItem().is(Items.FILLED_MAP), "Use and attack shared confirmation"));
+        replaceMap(context, world);
+        input.pressKey(o -> o.keyUse);
+        context.waitTicks(5);
+        context.runOnClient(c -> check(c.crosshairPickEntity instanceof ItemFrame f
+                && f.getRotation() == 5, "Changed map inherited rotation confirmation"));
+        input.holdKey(o -> o.keyUse);
+        context.waitTicks(16);
+        input.releaseKey(o -> o.keyUse);
+        context.runOnClient(c -> check(c.crosshairPickEntity instanceof ItemFrame f
+                && f.getRotation() == 6, "Confirmed held use should rotate once"));
+        input.pressKey(o -> o.keyAttack);
+        context.waitTicks(5);
+        replaceMap(context, world);
+        input.pressKey(o -> o.keyAttack);
+        context.waitTicks(5);
+        context.runOnClient(c -> check(c.crosshairPickEntity instanceof ItemFrame f
+                && f.getItem().is(Items.FILLED_MAP), "Changed map inherited removal confirmation"));
+        input.pressKey(o -> o.keyAttack);
+        context.waitFor(c -> c.crosshairPickEntity instanceof ItemFrame f && f.getItem().isEmpty(), 60);
+        System.out.println("Verified map protection and distinct clicks for rotation and removal");
     }
 
     private static void information(ClientGameTestContext context, TestSingleplayerContext world) {

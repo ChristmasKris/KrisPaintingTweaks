@@ -14,7 +14,7 @@ public record ActionPacket(byte flags) implements CustomPacketPayload {
     public static final StreamCodec<ByteBuf, ActionPacket> CODEC =
             ByteBufCodecs.BYTE.map(ActionPacket::new, ActionPacket::flags);
     public static final byte QUERY = -1;
-    public static final byte CYCLE = 1, PRESERVE = 2, REPEAT = 4, ALLOW_PAINTING = 8;
+    public static final byte CYCLE = 1, PRESERVE = 2, REPEAT = 4, ALLOW_PAINTING = 8, BRUSH = 16;
 
     @Override
     public Type<ActionPacket> type() {

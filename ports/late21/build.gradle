@@ -18,7 +18,7 @@ ext.work = file("../../work/late21/$mcVersion")
 apply from: file('preview.gradle')
 subprojects {
     apply plugin: 'java-library'
-    version = "1.2.0+$mcVersion"
+    version = "1.3.0+$mcVersion"
     group = 'kris.paintingtweaks'
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory.set(new File(work, "$name/build"))
@@ -53,10 +53,11 @@ subprojects {
             if (patch < 9) exclude '**/ItemFrameRendererMixin.java', '**/MapRendererMixin.java', '**/MapSurface.java'
         }
         from(new File(repo, 'common/src/mc26_3/java')) {
+            exclude '**/Art*.java'
             exclude '**/PaintingDrops.java', '**/PaintingDropMixin.java', '**/DebugScreenOverlayMixin.java',
                     '**/PlacementPreviewMixin.java', '**/PreviewLabelMixin.java'
         }
-        from(new File(repo, "${project.name}/src/mc26_3/java"))
+        from(new File(repo, "${project.name}/src/mc26_3/java")) { exclude '**/Art*.java' }
         from rootProject.file('versions')
         from rootProject.file(patch == 11 ? 'lines11' : 'lines5')
         if (patch >= 9) from rootProject.file('since9')
@@ -90,6 +91,7 @@ subprojects {
                     .replace('client.gui.overlay()', 'client.getOverlay()')
                     .replace('client.gameRenderer.mainCamera().position()', 'client.gameRenderer.getMainCamera().' + (patch == 11 ? 'position()' : 'getPosition()'))
                     .replace('other.matches(code)', 'other.saveString().equals(code.getName())')
+                    .replace('player.sendOverlayMessage(message);', 'player.displayClientMessage(message, true);')
                     .replace('player.sendOverlayMessage(Component.literal(painting.getVariant().getRegisteredName()));',
                             'player.displayClientMessage(Component.literal(painting.getVariant().getRegisteredName()), true);')
                     .replace('EntityHitResult hit, InteractionHand hand', 'InteractionHand hand')
@@ -103,6 +105,14 @@ subprojects {
                     .replace('clientboundPlay()', 'playS2C()')
                     .replace('api.client.keymapping.v1.KeyMappingHelper', 'api.client.keybinding.v1.KeyBindingHelper')
                     .replace('KeyMappingHelper::registerKeyMapping', 'KeyBindingHelper::registerKeyBinding')
+            if (line.contains('InputConstants.isKeyDown(code)') || line.contains('SDL_GetMouseState')) {
+                def window = 'Minecraft.getInstance().getWindow()'
+                def handle = window + (patch < 9 ? '.getWindow()' : '.handle()')
+                line = line.replace('InputConstants.isKeyDown(code)', "InputConstants.isKeyDown(${patch < 9 ? handle : window}, code)")
+                        .replace('(org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null) & (1 << (code - 1))) != 0',
+                                "org.lwjgl.glfw.GLFW.glfwGetMouseButton(${handle}, code) == 1")
+            }
+            if (patch == 5) line = line.replace('player.level().sendParticles(', 'player.serverLevel().sendParticles(')
             if (patch < 11) line = line.replace('decoration/painting/', 'decoration/')
             if (patch < 9) {
                 if (line.contains('event.registerCategory(category);')) return null
@@ -122,6 +132,9 @@ subprojects {
         }
     }
     sourceSets.main.java.srcDir shared
+    ext.artTarget = mcVersion
+    ext.artLoader = project.name
+    apply from: new File(repo, 'ports/art/art.gradle')
     sourceSets.main.java.srcDir rootProject.file('shared')
     if (patch < 9) sourceSets.main.java.srcDir rootProject.file('before9')
     sourceSets.main.resources.srcDir new File(repo, 'common/src/mc26_3/resources')

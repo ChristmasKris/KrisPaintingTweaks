@@ -1,9 +1,10 @@
+def early21 = new File(repo, 'ports/early21')
 // Keep the placement algorithm, config, optional menus and light blending shared with the current port.
 def loader = project.name
 def singleEntryPoint = loader == 'neoforge' && pre21 && mc != '1.20.6'
 def fml1 = loader == 'neoforge' && mc in ['1.20.2', '1.20.3']
 def generateJava = tasks.register('generateJava', Sync) {
-    inputs.file rootProject.file('sources.gradle')
+    inputs.file new File(early21, 'sources.gradle')
     inputs.properties(mc: mc, loader: loader)
     into layout.buildDirectory.dir('generated/sources')
     from(new File(repo, 'common/src/main/java')) {
@@ -21,8 +22,8 @@ def generateJava = tasks.register('generateJava', Sync) {
             include '**/MapRenderStateMixin.java'
         }
     }
-    from rootProject.file('src')
-    from rootProject.file(stateRenderer ? 'renderstate' : 'immediate')
+    from new File(early21, 'src')
+    from new File(early21, stateRenderer ? 'renderstate' : 'immediate')
     filteringCharset = 'UTF-8'
     filter { line ->
         if (line.contains('RotationStorage.register();') || line.contains('import net.minecraft.core.component.DataComponents;') && legacy) return null
@@ -46,7 +47,7 @@ def generateJava = tasks.register('generateJava', Sync) {
                     .replace('PoseStack.Pose pose, VertexConsumer', 'org.joml.Matrix4f pose, org.joml.Matrix3f normal, VertexConsumer')
                     .replace('index = 10,', 'index = 11,')
         }
-        if (mc in ['1.20', '1.20.1']) {
+        if (mc in ['1.20', '1.20.1'] || mc.startsWith('1.19') || mc.startsWith('1.18') || mc.startsWith('1.17')) {
             if (line.contains('SavedData.Factory<') || line.contains('PaintingRotation::new, (tag')) return null
             line = line.replace('computeIfAbsent(FACTORY, ID)', 'computeIfAbsent(RotationStorage::load, PaintingRotation::new, ID)')
         }
@@ -84,10 +85,10 @@ processResources.from(new File(repo, 'common/src/mc26_3/resources')) {
 }
 sourceSets.main.resources.srcDir new File(repo, loader + '/src/main/resources')
 processResources {
-    inputs.file rootProject.file('sources.gradle')
+    inputs.file new File(early21, 'sources.gradle')
     inputs.properties(mc: mc, version: project.version, java: jdk, neo: neo ?: '')
     if (fml1) {
-        from(rootProject.file('pack.mcmeta')) {
+        from(new File(early21, 'pack.mcmeta')) {
             expand packFormat: mc == '1.20.2' ? 18 : 22
         }
     }
@@ -95,7 +96,7 @@ processResources {
         expand version: project.version
         filter { it.replace('"main": ["kris.paintingtweaks.PaintingTweaks"],', '"main": ["kris.paintingtweaks.PaintingTweaks", "kris.paintingtweaks.ActionNetwork"],\n    "client": ["kris.paintingtweaks.client.ActionClient"],').replace('"~26.3"', '"' + mc + '"').replace('>=25', '>=' + jdk) }
     }
-    filesMatching('META-INF/neoforge.mods.toml') {
+    if (loader == 'neoforge') filesMatching('META-INF/neoforge.mods.toml') {
         expand version: project.version
         if (legacy) name = 'mods.toml'
         filter { line ->
@@ -106,6 +107,7 @@ processResources {
     }
     filesMatching('krispaintingtweaks.mixins.json') {
         filter { line ->
+            if (loader != 'fabric' && line.contains('ArtTooltipFactoryMixin')) return null
             if (line.contains('PaintingMixinPlugin') || line.contains('StreamingPaintingGeometryMixin')) return null
             if (!stateRenderer && line.contains('MapRenderStateMixin')) return null
             if (loader == 'neoforge' && legacy && line.contains('PreviewLabelMixin')) return null
@@ -115,9 +117,9 @@ processResources {
     }
 }
 tasks.register('releaseJar', Copy) {
-    from tasks.named(loader == 'fabric' ? 'remapJar' : 'jar')
-    into new File(repo, 'work/early21/releases/' + mc)
+    from tasks.named(loader == 'fabric' ? 'remapJar' : loader == 'forge' ? 'reobfJar' : 'jar')
+    into new File(repo, (rootProject.findProperty('releaseFolder') ?: 'work/early21/releases/') + mc)
 }
 
-apply from: rootProject.file('decorating.gradle')
-apply from: rootProject.file('network.gradle')
+apply from: new File(early21, 'decorating.gradle')
+apply from: new File(early21, 'network.gradle')

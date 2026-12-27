@@ -68,6 +68,7 @@ public final class ActionTest {
             verifyCycle();
             verifyDrops();
             verifyPauseAndKeys();
+            verifyBrush();
             System.out.println("Verified painting actions, permissions, one-shot keys, drops and per-player history");
         } finally {
             config.nonRepeatingPlacement = oldRotate;
@@ -216,6 +217,67 @@ public final class ActionTest {
         PlayerActions.receive(first, new ActionPacket(ActionPacket.PRESERVE));
         check(next.equals(drop(painting).get(DataComponents.PAINTING_VARIANT)), "Custom preserve key failed");
         check(!drop(place(first)).has(DataComponents.PAINTING_VARIANT), "Custom preserve key fired twice");
+    }
+
+    private void verifyBrush() {
+        boolean enabled = config.brushCycling;
+        boolean wear = config.brushDurability;
+        boolean particles = config.brushParticles;
+        String brushItem = config.brushItem;
+        config.nonRepeatingPlacement = true;
+        config.cyclePaintings = config.repeatPainting = false;
+        var painting = place(first);
+        boolean guestBuild = second.getAbilities().mayBuild;
+        try {
+            var original = painting.getVariant();
+            var brush = new ItemStack(Items.BRUSH);
+            first.setItemInHand(HAND, brush);
+            first.setShiftKeyDown(false);
+            config.brushItem = " brush ";
+            config.brushCycling = false;
+            config.brushDurability = true;
+            config.brushParticles = true;
+            PlayerActions.receive(first, new ActionPacket(ActionPacket.BRUSH));
+            first.interactOn(painting, HAND, Vec3.ZERO);
+            check(original.equals(painting.getVariant()), "Disabled brush changed painting");
+            config.brushCycling = true;
+            PlayerActions.receive(first, new ActionPacket(ActionPacket.BRUSH));
+            first.interactOn(painting, InteractionHand.OFF_HAND, Vec3.ZERO);
+            first.getAbilities().mayBuild = false;
+            first.interactOn(painting, HAND, Vec3.ZERO);
+            first.getAbilities().mayBuild = true;
+            PlayerActions.receive(first, new ActionPacket(ActionPacket.BRUSH));
+            painting.setPermanentlyInvulnerable(true);
+            first.interactOn(painting, HAND, Vec3.ZERO);
+            painting.setPermanentlyInvulnerable(false);
+            check(original.equals(painting.getVariant()) && brush.getDamageValue() == 0, "Failed brush action cost durability or changed artwork");
+            PlayerActions.receive(first, new ActionPacket(ActionPacket.BRUSH));
+            first.interactOn(painting, HAND, Vec3.ZERO);
+            var next = painting.getVariant();
+            check(!original.equals(next) && brush.getDamageValue() == 1, "Brush requires normal cycling or did not use durability");
+            first.interactOn(painting, HAND, Vec3.ZERO);
+            check(next.equals(painting.getVariant()) && brush.getDamageValue() == 1, "Brush intent fired twice");
+            config.brushDurability = false;
+            PlayerActions.receive(first, new ActionPacket(ActionPacket.BRUSH));
+            first.interactOn(painting, HAND, Vec3.ZERO);
+            check(!next.equals(painting.getVariant()) && brush.getDamageValue() == 1, "Durability-free brush action failed");
+            var current = painting.getVariant();
+            second.getAbilities().mayBuild = true;
+            second.setShiftKeyDown(false);
+            second.setItemInHand(HAND, new ItemStack(Items.FEATHER));
+            second.interactOn(painting, HAND, Vec3.ZERO);
+            check(current.equals(painting.getVariant()), "Brush accepted wrong item");
+            config.brushItem = "minecraft:feather";
+            second.interactOn(painting, HAND, Vec3.ZERO);
+            check(!current.equals(painting.getVariant()) && second.getMainHandItem().getCount() == 1, "Vanilla custom brush action failed");
+        } finally {
+            config.brushCycling = enabled;
+            config.brushDurability = wear;
+            config.brushParticles = particles;
+            config.brushItem = brushItem;
+            second.getAbilities().mayBuild = guestBuild;
+            painting.discard();
+        }
     }
 
     private Painting place(ServerPlayer player) {

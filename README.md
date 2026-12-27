@@ -1,6 +1,6 @@
 # <img src="common/src/main/resources/assets/krispaintingtweaks/icon.png" width="42" height="42" align="middle" alt=""> Kris's painting tweaks
 
-Minecraft Java Edition 1.20 through 26.4.1 | Fabric, Quilt and NeoForge | Kristian Benko
+Minecraft Java Edition 1.16.5, 1.17.1 and 1.18 through 26.4.1 | Fabric, Quilt, Forge and NeoForge | Kristian Benko
 
 Light blends smoothly across large paintings and map walls. When you place paintings of the same size, you'll see every design before one repeats.
 
@@ -32,9 +32,35 @@ Hang a painting, break it and place it again. In a 1×1 space, you'll see all th
 
 Your progress is saved with the world, separately for each painting size. Friends can decorate the same wall without advancing your cycle. Failed placements and items with a fixed design leave your cycle untouched.
 
-## New in 1.2.0
+## New in 1.3.0
 
-All six options start **off**. Enable them individually in settings.
+These features start **off**. Turn on just the ones you want.
+
+### Change paintings with a brush
+
+Enable **Cycle with a brush**, hold a brush in your main hand and press Use on a painting. Each click changes the design while keeping the size. This works independently of Sneak cycling.
+
+You can choose a different item, add particles or use one point of durability per successful change outside Creative mode. Before Minecraft 1.20, the setting is called **Cycle with a tool** and defaults to a feather.
+
+### See the artwork before placing it
+
+Open **Artwork** and enable **Painting icons**, **Preview on hover** or both. Try it with an item dropped by **Keep design when breaking**. A painting without a selected design keeps its usual icon.
+
+- Choose separate icon and tooltip resolutions. **Auto** follows the GUI scale. Fixed options are 16, 32, 64 and 128 pixels.
+- Include the hotbar and containers, keep the original proportions or add a frame around each icon.
+- Adjust the tooltip size and choose whether to show the title, artist, dimensions, ID or source. You can also require Shift or a custom key to show the preview.
+
+### Protect against accidental clicks
+
+In **Protection**, choose a separate rule for breaking paintings, removing maps and rotating maps. You can require a double click, sneaking, an empty main hand, a specific item or a held key.
+
+Double click starts with a 1.5 second window. Holding the button counts once. Changing the design or swapping the map clears the confirmation. You can adjust the time, list allowed items, choose game modes and turn hints or sounds on and off.
+
+Protection applies to your own clicks. Other players and damage to the supporting wall can still dislodge artwork.
+
+## Placement and F3 options
+
+Enable these individually in settings.
 
 | Option | How to use it |
 | --- | --- |
@@ -61,7 +87,7 @@ If the lines are missing on Minecraft 26.3, check that **Targeted Entity** is vi
 
 ## Compatibility
 
-During 1.2.0 development, I tested **Sodium**, **Iris** and **More Culling** together on several Minecraft versions.
+I tested **Sodium**, **Iris** and **More Culling** together on Minecraft 26.3 with the artwork previews enabled.
 
 **Shader packs** can change how lighting looks. I tested Iris with shaders turned off, so compatibility with individual packs is unverified.
 
@@ -71,28 +97,29 @@ During 1.2.0 development, I tested **Sodium**, **Iris** and **More Culling** tog
 
 | Loader | File | Required library |
 | --- | --- | --- |
-| Fabric or Quilt | `KrisPaintingTweaks-Fabric-Quilt-1.2.0+<mc>.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) through 26.3 |
-| NeoForge | `KrisPaintingTweaks-NeoForge-1.2.0+<mc>.jar` | None |
+| Fabric or Quilt | `KrisPaintingTweaks-Fabric-Quilt-1.3.0+<mc>.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) through 26.3 |
+| Forge | `KrisPaintingTweaks-Forge-1.3.0+<mc>.jar` | None |
+| NeoForge | `KrisPaintingTweaks-NeoForge-1.3.0+<mc>.jar` | None |
 
-NeoForge support starts at 1.20.1. Some Minecraft versions only have beta NeoForge builds.
+Forge builds cover 1.17.1 and 1.18 through 1.19.4. Minecraft 1.16.5 uses the Fabric or Quilt file and requires Java 17 or newer for this mod. NeoForge support starts at 1.20.1. Some Minecraft versions only have beta NeoForge builds.
 
 On **26.4 and 26.4.1**, the shared JAR is labeled `Fabric`. Fabric API is optional for new worlds. To import your 26.3 painting history, install the matching Fabric API on the host before first opening the upgraded world. Use Fabric if Quilt lacks the release or cannot load that API.
 
 ## Singleplayer and multiplayer
 
 - **Singleplayer** requires one installation for all features.
-- **LAN hosts and dedicated servers** control non-repeating placement, cycling in place, keeping designs and repeating paintings. Enable each optional action on the host and on modded clients. Vanilla players can use the default Sneak controls on a host that enables those actions.
-- **Clients** control lighting, placement previews and F3 details. These also work on unmodded servers.
+- **LAN hosts and dedicated servers** control non-repeating placement, cycling in place, keeping designs and repeating paintings. Enable each optional action on the host and on modded clients. For brush cycling, set the same item ID on both sides. Vanilla players can use the default Sneak controls and the host's cycling tool when enabled.
+- **Clients** control lighting, placement previews, F3 details, artwork previews and click protection. These also work on unmodded servers.
 
 ## Settings and controls
 
-Both lighting options and non-repeating placement start **on**. Painting IDs and the six new options start **off**.
+Both lighting options and non-repeating placement start **on**. Other features start **off**.
 
-For in-game settings, install [Cloth Config](https://modrinth.com/mod/cloth-config). Fabric and Quilt also need [Mod Menu](https://modrinth.com/mod/modmenu). NeoForge has a built-in Mods screen. On NeoForge 1.20.1, use the Forge build of Cloth Config.
+For in-game settings, install [Cloth Config](https://modrinth.com/mod/cloth-config). Fabric and Quilt also need [Mod Menu](https://modrinth.com/mod/modmenu). Forge and NeoForge have a built-in Mods screen. On NeoForge 1.20.1, use the Forge build of Cloth Config.
 
 On **NeoForge 1.20.3**, use [Cloth Config 13.0.114](https://modrinth.com/mod/cloth-config/version/KBfIrjbA) or [13.0.112](https://modrinth.com/mod/cloth-config/version/srGqKdky). Both work on 1.20.3 even though the download titles say 1.20.4. NeoForge 1.20.3 rejects Cloth Config 13.0.121 and 13.0.138.
 
-Open **Mods > Kris's painting tweaks > Configure**. Under **Controls**, assign keys or mouse buttons to the six options. Choose **Hold + click** or **One press** for painting actions, and **Hold** or **Toggle** for visuals.
+Open **Mods > Kris's painting tweaks > Configure**. Under **Controls**, assign keys or mouse buttons to the actions and previews. Choose **Hold + click** or **One press** for painting actions, and **Hold** or **Toggle** for the placement preview and F3 details. You can also bind **Show painting preview** and **Allow protected action**.
 
 ![Lighting and painting options in the mod settings screen](docs/settings.png)
 
@@ -105,6 +132,12 @@ You can also edit `config/krispaintingtweaks.json` while the game or server is c
 | Smooth painting lighting | `smoothLighting` | On |
 | Smooth map lighting | `smoothMapLighting` | On |
 | Non-repeating placement | `nonRepeatingPlacement` | On |
+| Cycle with a brush or tool | `brushCycling` | Off |
+| Painting icons | `inventoryArt` | Off |
+| Preview on hover | `tooltipArt` | Off |
+| Protect paintings | `paintingProtection` | 0 (Off) |
+| Protect map removal | `mapRemovalProtection` | 0 (Off) |
+| Protect map rotation | `mapRotationProtection` | 0 (Off) |
 | Cycle in place | `cyclePaintings` | Off |
 | Keep design when breaking | `preservePainting` | Off |
 | Repeat last painting | `repeatPainting` | Off |

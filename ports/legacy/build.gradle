@@ -1,0 +1,49 @@
+// The last releases to use PoseStack HUD rendering and NBT-based painting items.
+def targets = [
+        // Fabric API, Mod Menu, Cloth Config
+        '1.19.4': ['0.87.2', '6.3.1', '10.1.135'],
+        '1.19.3': ['0.76.1', '5.1.0', '9.1.104'],
+        '1.19.2': ['0.77.0', '4.1.2', '8.3.134'],
+        '1.19.1': ['0.58.5', '4.0.6', '8.1.77'],
+        '1.19'  : ['0.58.0', '4.0.4', '7.0.73'],
+        '1.18.2': ['0.77.0', '3.2.5', '6.5.133'],
+        '1.18.1': ['0.46.6', '3.0.1', '6.5.102'],
+        '1.18'  : ['0.44.0', '3.0.1', '6.5.102'],
+        '1.16.5': ['0.42.0', '1.16.23', '4.17.132'],
+        '1.17.1': ['0.46.1', '2.0.17', '5.3.63']
+]
+ext.mc = providers.gradleProperty('mc').getOrElse('1.19.4')
+if (!targets.containsKey(mc)) throw new GradleException("Unsupported release: $mc")
+ext.vintage = mc == '1.16.5'
+ext.oldest = mc == '1.17.1'
+ext.motives = mc.startsWith('1.18') || oldest || vintage
+ext.api = targets[mc][0] + '+' + (vintage ? '1.16' : oldest ? '1.17' : mc == '1.18.1' ? '1.18' : mc)
+ext.menu = targets[mc][1]
+ext.cloth = targets[mc][2]
+ext.neo = null
+ext.repo = file('../..')
+ext.pre21 = true
+ext.stateRenderer = false
+ext.legacy = true
+ext.jdk = oldest ? 16 : 17
+ext.releaseFolder = 'work/legacy130/releases/'
+ext.before193 = !(mc in ['1.19.3','1.19.4'])
+subprojects {
+    apply plugin: 'java-library'
+    group = 'kris.paintingtweaks'
+    version = '1.3.0+' + mc
+    if (name == 'forge') base.archivesName = 'KrisPaintingTweaks-Forge'
+    else apply from: new File(repo, 'gradle/archive-name.gradle')
+    layout.buildDirectory = file("build/${mc}")
+    java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+    tasks.withType(JavaCompile).configureEach {
+        options.release = jdk
+        options.encoding = 'UTF-8'
+    }
+    jar { from new File(repo, 'LICENSE') }
+    repositories {
+        maven { url = 'https://maven.terraformersmc.com/releases/'; content { includeGroup 'com.terraformersmc' } }
+        maven { url = 'https://maven.shedaniel.me/'; content { includeGroup 'me.shedaniel.cloth' } }
+        mavenCentral()
+    }
+}

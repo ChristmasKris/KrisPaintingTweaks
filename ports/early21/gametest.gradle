@@ -1,3 +1,4 @@
+def early21 = new File(repo, 'ports/early21')
 // Test-only source set and resources. The release JAR contains none of these.
 sourceSets { gametest }
 if (project.name == 'fabric') {
@@ -82,8 +83,8 @@ dependencies {
 }
 def fabricTest = project.name == 'fabric'
 def portTests = tasks.register('portTests', Sync) {
-    inputs.file rootProject.file('gametest.gradle')
-    from rootProject.file('test')
+    inputs.file new File(early21, 'gametest.gradle')
+    from new File(early21, 'test')
     into layout.buildDirectory.dir('generated/test')
     filter { line ->
         if (fabricTest) {
@@ -102,7 +103,7 @@ def portTests = tasks.register('portTests', Sync) {
 sourceSets.gametest.java.srcDir portTests
 if (project.hasProperty('clientTest')) {
     if (project.name != 'neoforge' || mc != '1.21.4') throw new GradleException('Client smoke test requires NeoForge 1.21.4')
-    sourceSets.gametest.java.srcDir rootProject.file('clienttest')
+    sourceSets.gametest.java.srcDir new File(early21, 'clienttest')
     neoForge.runs {
         clientTest {
             client()

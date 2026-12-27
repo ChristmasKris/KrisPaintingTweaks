@@ -1,0 +1,47 @@
+import java.time.Duration
+
+// 1.16.5 predates the Fabric game test API. Run in a disposable integrated world.
+sourceSets {
+    vintageTest {
+        java.srcDir rootProject.file('vintageTest/java')
+        resources.srcDir rootProject.file('vintageTest/resources')
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+dependencies {
+    vintageTestImplementation sourceSets.main.output
+    modRuntimeOnly(fabricApi.module('fabric-screen-api-v1', rootProject.api)) { transitive = false }
+    modRuntimeOnly(fabricApi.module('fabric-resource-loader-v0', rootProject.api)) { transitive = false }
+    runtimeOnly 'me.shedaniel.cloth:basic-math:0.6.1'
+    modRuntimeOnly("net.fabricmc.fabric-api:fabric-api:${rootProject.api}") { transitive = false }
+    modRuntimeOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth}") { transitive = false }
+    modRuntimeOnly("com.terraformersmc:modmenu:${menu}") { transitive = false }
+}
+loom {
+    mods {
+        krispaintingtweaks { sourceSet sourceSets.main }
+        'krispaintingtweaks-test' { sourceSet sourceSets.vintageTest }
+    }
+    runs {
+        clientTest {
+            client()
+            source sourceSets.vintageTest
+            runDir "build/${mc}/client-test"
+            vmArg '-XX:ActiveProcessorCount=3'
+            vmArg '-Xmx1900m'
+            vmArg '-Djava.awt.headless=true'
+            vmArg '-Dfabric.loader.disableGui=true'
+            programArgs '--width', '960', '--height', '640'
+        }
+    }
+}
+tasks.named('runClientTest') {
+    timeout = Duration.ofMinutes(5)
+    doLast {
+        def log = file("build/${mc}/client-test/logs/latest.log")
+        if (!log.exists() || !log.text.contains('Integrated painting checks passed')) {
+            throw new GradleException('Painting checks did not finish')
+        }
+    }
+}
