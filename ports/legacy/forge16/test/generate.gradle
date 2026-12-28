@@ -1,0 +1,45 @@
+// The isolated test JAR shares the 1.16 world, history and renderer checks with Fabric.
+def prepare = tasks.register('prepareVintageGameTests', Sync) {
+    inputs.file file('test/generate.gradle')
+    from file('../vintageTest/java')
+    into layout.buildDirectory.dir('generated/vintageGameTests')
+    filteringCharset = 'UTF-8'
+    filesMatching('**/VintageClientTest.java') {
+        filter { String line ->
+            if (line.startsWith('import net.fabricmc.api.')) return null
+            if (line.startsWith('import net.fabricmc.fabric.')) return 'import net.minecraftforge.event.TickEvent;'
+            line.replace(' implements ClientModInitializer', '')
+                .replace('@Override public void onInitializeClient()', 'void afterTick(TickEvent.ClientTickEvent event)')
+                .replace('ClientTickEvents.END_CLIENT_TICK.register(this::tick);',
+                         'if (event.phase == TickEvent.Phase.END) tick(Minecraft.getInstance());')
+                .replace('!Boolean.getBoolean("kpt.noMenu")', 'ForgeClientTest.selectMod(client)')
+                .replace('new ModMenuIntegration().getModConfigScreenFactory().create(client.screen)',
+                         'ForgeClientTest.settings(client)')
+                .replace('client.setScreen(settings);', 'check(client.screen == settings, "Config button opened settings");')
+                .replace('Mod Menu did not find Cloth Config', 'Forge did not open Cloth Config')
+                .replace('if (a == null || b == null || ticks < 15) return;',
+                         'if (a == null || b == null || ArtCache.get(ForgeClientTest.CASTLE, 32) == null || ticks < 15) return;')
+                .replace('checkClient(client);', '''if (!ForgeClientTest.permissionsReady(client)) return;
+                checkClient(client);
+                ForgeClientTest.verifyCastle(client);''')
+        }
+    }
+}
+
+sourceSets.gametest {
+    java.srcDir prepare
+    java.srcDir file('test/java')
+    resources.srcDir file('test/resources')
+    compileClasspath += sourceSets.main.compileClasspath
+}
+
+dependencies {
+    gametestImplementation sourceSets.main.output
+}
+
+tasks.named('processGametestResources') {
+    from(new File(repo, 'common/src/main/resources/assets/krispaintingtweaks/icon.png')) {
+        into 'assets/krispaintingtweaks_test/textures/painting'
+        rename { 'castle.png' }
+    }
+}

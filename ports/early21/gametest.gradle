@@ -26,6 +26,21 @@ if (project.name == 'fabric') {
 } else {
     if (project.buildFile.name == 'legacy.gradle') {
         sourceSets.gametest.compileClasspath += sourceSets.main.compileClasspath
+        if (mc in ['1.20.2', '1.20.3']) {
+            // Test the built mod in its own resource pack, separate from this helper.
+            sourceSets {
+                logoTest {
+                    java.srcDir new File(early21, 'logotest/java')
+                    resources.srcDir new File(early21, 'logotest/resources')
+                    compileClasspath += sourceSets.main.compileClasspath
+                }
+            }
+            tasks.register('logoTestJar', Jar) {
+                archiveFileName.set("logo-test-${mc}.jar")
+                destinationDirectory.set(layout.buildDirectory.dir('testing'))
+                from sourceSets.logoTest.output
+            }
+        }
         // Only for local testing with the official server installer. Never release this file.
         tasks.register('serverTestJar', Jar) {
             archiveClassifier.set('test')

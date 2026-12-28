@@ -1,6 +1,6 @@
 # <img src="common/src/main/resources/assets/krispaintingtweaks/icon.png" width="42" height="42" align="middle" alt=""> Kris's painting tweaks
 
-Minecraft Java Edition 1.16.5, 1.17.1 and 1.18 through 26.4.1 | Fabric, Quilt, Forge and NeoForge | Kristian Benko
+Minecraft Java Edition 1.16.2 through 1.16.5, 1.17.1 and 1.18 through 26.4.1 | Fabric, Quilt, Forge and NeoForge | Kristian Benko
 
 Light blends smoothly across large paintings and map walls. When you place paintings of the same size, you'll see every design before one repeats.
 
@@ -32,7 +32,7 @@ Hang a painting, break it and place it again. In a 1×1 space, you'll see all th
 
 Your progress is saved with the world, separately for each painting size. Friends can decorate the same wall without advancing your cycle. Failed placements and items with a fixed design leave your cycle untouched.
 
-## New in 1.3.0
+## Cycling, artwork and protection
 
 These features start **off**. Turn on just the ones you want.
 
@@ -107,15 +107,33 @@ Paintings stay as regular Minecraft entities, with their original textures. Smoo
 
 [Download the JAR from Modrinth](https://modrinth.com/mod/kris-painting-tweaks/versions) for your exact Minecraft Java release and loader. Place it in your instance's `mods` folder. The number after `+` is the Minecraft version.
 
-| Loader | File | Required library |
-| --- | --- | --- |
-| Fabric or Quilt | `KrisPaintingTweaks-Fabric-Quilt-1.3.0+<mc>.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) through 26.3 |
-| Forge | `KrisPaintingTweaks-Forge-1.3.0+<mc>.jar` | None |
-| NeoForge | `KrisPaintingTweaks-NeoForge-1.3.0+<mc>.jar` | None |
+**1.3.1** adds support for older Minecraft versions and fixes the Mods screen on the releases below. For all other supported combinations, use **1.3.0**.
 
-Forge builds cover 1.17.1 and 1.18 through 1.19.4. Minecraft 1.16.5 uses the Fabric or Quilt file and requires Java 17 or newer for this mod. NeoForge support starts at 1.20.1. Some Minecraft versions only have beta NeoForge builds.
+| Loader | Minecraft versions with 1.3.1 | Required library |
+| --- | --- | --- |
+| Fabric or Quilt | 1.16.2 through 1.16.5 | [Fabric API 0.42.0+1.16](https://modrinth.com/mod/fabric-api/version/IQ3UGSc2) |
+| Forge | 1.16.5, 1.17.1 and 1.18 through 1.19.2 | None |
+| NeoForge | 1.20.2 and 1.20.3 | None |
+
+Fabric and Quilt share a file, for example `KrisPaintingTweaks-Fabric-Quilt-1.3.1+1.16.4.jar`. Fabric and Quilt need [Fabric API](https://modrinth.com/mod/fabric-api) through Minecraft 26.3. Forge also supports 1.19.3 and 1.19.4 on 1.3.0. NeoForge support starts at 1.20.1. Some Minecraft versions only have beta NeoForge builds.
 
 On **26.4 and 26.4.1**, the shared JAR is labeled `Fabric`. Fabric API is optional for new worlds. To import your 26.3 painting history, install the matching Fabric API on the host before first opening the upgraded world. Use Fabric if Quilt lacks the release or cannot load that API.
+
+### Minecraft 1.16.2 through 1.16.5
+
+**Fabric and Quilt** require Java 17 or newer for this mod. I used Fabric Loader 0.20.1 or Quilt Loader 0.30.2 with [Fabric API 0.42.0+1.16](https://modrinth.com/mod/fabric-api/version/IQ3UGSc2). Modrinth lists that file under 1.16.5, but it also works on 1.16.2 through 1.16.4. The older files suggested for 1.16.2 and 1.16.3 lack the networking features the mod needs.
+
+For the optional in-game settings screen, I tested these versions together.
+
+| Minecraft | Mod Menu | Cloth Config for Fabric |
+| --- | --- | --- |
+| 1.16.2 and 1.16.3 | [1.15.0](https://modrinth.com/mod/modmenu/version/DgzrfgAZ) | [4.15.82](https://modrinth.com/mod/cloth-config/version/szXeTOs6) |
+| 1.16.4 | [1.15.0](https://modrinth.com/mod/modmenu/version/DgzrfgAZ) | [4.17.101](https://modrinth.com/mod/cloth-config/version/xMTUxQCV) |
+| 1.16.5 | [1.16.23](https://modrinth.com/mod/modmenu/version/aShj7736) | [4.17.101](https://modrinth.com/mod/cloth-config/version/xMTUxQCV) |
+
+Modrinth lists Mod Menu 1.15.0 under 1.16.4 and 1.16.5. It requires Fabric API 0.30.0 or newer. On 1.16.4, Fabric API 0.29.3 also works if you skip Mod Menu.
+
+**Forge 1.16.5** runs on Java 8. I tested Forge 36.2.34 and 36.2.42. Install [Cloth Config 4.17.101 for Forge](https://modrinth.com/mod/cloth-config/version/i0ExoqTD) if you want to change settings from the Mods screen. A dedicated Forge server only needs the painting mod.
 
 ## Singleplayer and multiplayer
 

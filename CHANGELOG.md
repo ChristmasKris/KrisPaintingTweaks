@@ -1,5 +1,15 @@
 # Kris's painting tweaks
 
+## 1.3.1
+
+**Added support for Minecraft 1.16.2 through 1.16.4 on Fabric and Quilt, and 1.16.5 on Forge.**
+
+- **Fabric and Quilt 1.16.2 through 1.16.5.** Use Java 17 or newer and [Fabric API 0.42.0+1.16](https://modrinth.com/mod/fabric-api/version/IQ3UGSc2). Modrinth lists this file under 1.16.5, but it works on all four versions. On 1.16.5, the settings screen now opens from Mod Menu when Cloth Config is installed.
+- **Forge 1.16.5.** Runs on Java 8. I tested Forge 36.2.34 and 36.2.42. Cloth Config 4.17.101 for Forge adds the optional settings screen.
+- **Forge 1.17.1 and 1.18 through 1.19.2, plus NeoForge 1.20.2 and 1.20.3.** Fixed a crash when selecting Kris's painting tweaks in the Mods screen. The castle icon now loads correctly.
+
+Other Minecraft and loader combinations stay on 1.3.0.
+
 ## 1.3.0
 
 **Change the design with a brush, see your paintings in the inventory and protect your favorite artwork.** All new features start off. Enable the ones you want in the mod settings.

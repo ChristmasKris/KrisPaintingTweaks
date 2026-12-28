@@ -1,0 +1,93 @@
+plugins {
+    id 'dev.architectury.loom' version '1.17.495'
+}
+
+loom {
+    forge {
+        mixinConfig 'krispaintingtweaks.mixins.json'
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings loom.officialMojangMappings()
+    forge "net.minecraftforge:forge:${mc}-36.2.42"
+    modCompileOnly('me.shedaniel.cloth:cloth-config-forge:4.17.101') { transitive = false }
+}
+
+apply from: new File(repo, 'ports/early21/sources.gradle')
+apply from: rootProject.file('adapt.gradle')
+apply from: rootProject.file('vintage.gradle')
+
+sourceSets.main.java.srcDir file('src')
+tasks.named('generateJava', Sync) {
+    exclude '**/ActionClient.java', '**/ActionNetwork.java'
+    filter { String line ->
+        // Forge delegates the motive ID lookup through its registry wrapper.
+        line.replace('Registry.MOTIVE.getResourceKey(value)',
+                'Optional.ofNullable(Registry.MOTIVE.getKey(value)).filter(id -> Registry.MOTIVE.get(id) == value).map(id -> ResourceKey.create(Registry.MOTIVE_REGISTRY, id))')
+    }
+}
+tasks.named('generateDecorating', Sync) { exclude '**/PreviewLabelMixin.java' }
+tasks.named('generateArt', Sync) { exclude '**/ArtBrand.java', '**/ArtTooltipFactory.java' }
+
+processResources {
+    inputs.file project.buildFile
+    from(new File(repo, 'ports/early21/pack.mcmeta')) { expand packFormat: 6 }
+    from(new File(repo, 'neoforge/src/main/resources')) {
+        filesMatching('META-INF/neoforge.mods.toml') {
+            name = 'mods.toml'
+            expand version: project.version
+            filter { String line ->
+                if (line.contains('[[mixins]]') || line.startsWith('config=')) return null
+                line.replace('type="required"', 'mandatory=true')
+                    .replace('type="optional"', 'mandatory=false\nversionRange="[0,)"')
+                    .replace('loaderVersion="[1,)"', 'loaderVersion="[36,)"')
+                    .replace('modId="neoforge"', 'modId="forge"')
+                    .replace('modId="cloth_config"', 'modId="cloth-config"')
+                    .replace('[26.3,26.4)', '[1.16.5]')
+                    .replace('[26.3.0.119,26.4)', '[36.2.34,)')
+            }
+        }
+    }
+    filesMatching('krispaintingtweaks.mixins.json') {
+        filter { String line ->
+            if (line.contains('PreviewLabelMixin') || line.contains('ArtTooltipFactoryMixin')) return null
+            line.replace('JAVA_17', 'JAVA_8').replace('"required": true,', '"required": true,\n  "minVersion": "0.8.4",')
+        }
+    }
+}
+
+if (project.hasProperty('gameTests')) {
+    sourceSets { gametest }
+    apply from: file('test/generate.gradle')
+    def tests = tasks.register('gameTestJar', Jar) {
+        from sourceSets.gametest.output
+        archiveClassifier.set('test-dev')
+    }
+    tasks.register('remapTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        inputFile.set(tests.flatMap { it.archiveFile })
+        archiveClassifier.set('test')
+        classpath.from(sourceSets.main.output)
+    }
+}
+apply from: file('java8.gradle')
+
+// ModLauncher 8's class hierarchy visitor rejects even the optional Record
+// attribute left by Jabel. Keep the generated fields, accessors and methods.
+tasks.withType(JavaCompile).configureEach {
+    doLast {
+        fileTree(destinationDirectory).matching { include '**/*.class' }.each { cls ->
+            def reader = new org.objectweb.asm.ClassReader(cls.bytes)
+            def node = new org.objectweb.asm.tree.ClassNode()
+            reader.accept(node, 0)
+            if (node.recordComponents != null) {
+                node.access &= ~org.objectweb.asm.Opcodes.ACC_RECORD
+                node.recordComponents = null
+                def writer = new org.objectweb.asm.ClassWriter(0)
+                node.accept(writer)
+                cls.bytes = writer.toByteArray()
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[36,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="krispaintingtweaks_test"
+version="1.0.0"
+displayName="Kris's painting tweaks tests"
+description="Local checks in a disposable Minecraft world."
+
+[[dependencies.krispaintingtweaks_test]]
+modId="krispaintingtweaks"
+mandatory=true
+versionRange="[1,)"
+ordering="AFTER"
+side="CLIENT"

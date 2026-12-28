@@ -24,10 +24,12 @@ ext.pre21 = mc.startsWith('1.20')
 ext.stateRenderer = mc in ['1.21.2', '1.21.3', '1.21.4']
 ext.legacy = pre21 && !(mc in ['1.20.5', '1.20.6'])
 ext.jdk = legacy ? 17 : 21
+def patch = new groovy.json.JsonSlurper().parse(new File(repo, 'gradle/patch-release.json'))
 subprojects {
     apply plugin: 'java-library'
     group = 'kris.paintingtweaks'
-    version = '1.3.0+' + mc
+    def release = patch.targets[mc]?.contains(name) ? patch.version : '1.3.0'
+    version = release + '+' + mc
     apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory = file("build/${mc}")
     java.toolchain.languageVersion = JavaLanguageVersion.of(21)

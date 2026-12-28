@@ -1,0 +1,36 @@
+// Javac 17 parses the shared sources. Jabel emits ordinary Java 8 classes,
+// including value equality for records. No compiler libraries ship in the mod.
+def jabel = 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
+dependencies {
+    compileOnly(jabel) { transitive = false }
+    annotationProcessor jabel
+    if (project.hasProperty('gameTests')) gametestAnnotationProcessor jabel
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.compilerArgs += ['-Xplugin:jabel']
+}
+
+// Adapt newer JDK library calls to Java 8 or the Guava version shipped by Minecraft.
+tasks.withType(Sync).configureEach {
+    if (!(name in ['generateJava', 'generateDecorating', 'generateArt', 'prepareVintageGameTests'])) return
+    inputs.file file('java8.gradle')
+    filter { String line ->
+        if (line.contains('record ')) {
+            line = line.replaceFirst(/^(\s*)((?:(?:private|public|static|protected) )*record )/,
+                    '$1@com.github.bsideup.jabel.Desugar $2')
+        }
+        line.replace('List.of(', 'com.google.common.collect.ImmutableList.of(')
+            .replace('List.copyOf(', 'com.google.common.collect.ImmutableList.copyOf(')
+            .replace('Map.of(', 'com.google.common.collect.ImmutableMap.of(')
+            .replace('Map.copyOf(', 'com.google.common.collect.ImmutableMap.copyOf(')
+            .replace('.toList()', '.collect(java.util.stream.Collectors.toList())')
+            .replace('new IndexOutOfBoundsException(vertex)', 'new IndexOutOfBoundsException(String.valueOf(vertex))')
+            .replace('" ".repeat(', 'com.google.common.base.Strings.repeat(" ", ')
+            .replace('.orElseThrow()', '.get()')
+            .replace('value.isBlank()', 'value.trim().isEmpty()')
+            .replace('Files.writeString(temp, JSON.toJson(this) + "\\n");',
+                    'Files.write(temp, (JSON.toJson(this) + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));')
+    }
+}

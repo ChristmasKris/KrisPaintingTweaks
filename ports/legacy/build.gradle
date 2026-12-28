@@ -9,12 +9,18 @@ def targets = [
         '1.18.2': ['0.77.0', '3.2.5', '6.5.133'],
         '1.18.1': ['0.46.6', '3.0.1', '6.5.102'],
         '1.18'  : ['0.44.0', '3.0.1', '6.5.102'],
+        '1.16.2': ['0.42.0', '1.15.0', '4.15.82'],
+        '1.16.3': ['0.42.0', '1.15.0', '4.15.82'],
+        '1.16.4': ['0.42.0', '1.15.0', '4.17.101'],
         '1.16.5': ['0.42.0', '1.16.23', '4.17.132'],
         '1.17.1': ['0.46.1', '2.0.17', '5.3.63']
 ]
 ext.mc = providers.gradleProperty('mc').getOrElse('1.19.4')
 if (!targets.containsKey(mc)) throw new GradleException("Unsupported release: $mc")
-ext.vintage = mc == '1.16.5'
+ext.vintage = mc.startsWith('1.16.')
+if (vintage && mc != '1.16.5' && findProject(':forge') != null) {
+    throw new GradleException("Minecraft $mc requires the Fabric build")
+}
 ext.oldest = mc == '1.17.1'
 ext.motives = mc.startsWith('1.18') || oldest || vintage
 ext.api = targets[mc][0] + '+' + (vintage ? '1.16' : oldest ? '1.17' : mc == '1.18.1' ? '1.18' : mc)
@@ -28,10 +34,12 @@ ext.legacy = true
 ext.jdk = oldest ? 16 : 17
 ext.releaseFolder = 'work/legacy130/releases/'
 ext.before193 = !(mc in ['1.19.3','1.19.4'])
+def patch = new groovy.json.JsonSlurper().parse(new File(repo, 'gradle/patch-release.json'))
 subprojects {
     apply plugin: 'java-library'
     group = 'kris.paintingtweaks'
-    version = '1.3.0+' + mc
+    def release = patch.targets[mc]?.contains(name) ? patch.version : '1.3.0'
+    version = release + '+' + mc
     if (name == 'forge') base.archivesName = 'KrisPaintingTweaks-Forge'
     else apply from: new File(repo, 'gradle/archive-name.gradle')
     layout.buildDirectory = file("build/${mc}")

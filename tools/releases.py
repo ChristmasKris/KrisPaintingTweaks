@@ -11,17 +11,20 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_ID = 'krispaintingtweaks'
-VERSION = '1.3.0'
+PATCH = json.loads((ROOT / 'gradle/patch-release.json').read_text(encoding='utf-8'))
+VERSION = PATCH['version']
+RELEASE_LOADERS = {mc: tuple(loaders) for mc, loaders in PATCH['targets'].items()}
 RELEASES = ROOT / 'build' / 'releases' / VERSION
 WRAPPER = ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
 FAMILIES = {
-    'legacy': ['1.16.5', '1.17.1', '1.18', '1.18.1', '1.18.2', '1.19', *(f'1.19.{n}' for n in range(1, 5))],
+    'legacy': ['1.16.2', '1.16.3', '1.16.4', '1.16.5', '1.17.1', '1.18', '1.18.1', '1.18.2', '1.19', *(f'1.19.{n}' for n in range(1, 5))],
     'early21': ['1.20', *(f'1.20.{n}' for n in range(1, 7)), '1.21', *(f'1.21.{n}' for n in range(1, 5))],
     'late21': [f'1.21.{n}' for n in range(5, 12)],
     'early26': ['26.1', '26.1.1', '26.1.2', '26.2'],
     'root': ['26.3', '26.4', '26.4.1']
 }
 TARGETS = {mc: family for family, versions in FAMILIES.items() for mc in versions}
+
 
 
 def filename(mc, loader):
@@ -69,8 +72,12 @@ def require(condition, message):
 
 def validate(path, mc, loader):
     release = f'{VERSION}+{mc}'
-    java17 = mc in FAMILIES['legacy'] or mc in ('1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4')
+    legacy = mc in FAMILIES['legacy']
+    java17 = legacy or mc in ('1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4')
+    forge16 = mc == '1.16.5' and loader == 'forge'
     major = 60 if mc == '1.17.1' else 69 if mc.startswith('26.') else 61 if java17 else 65
+    if forge16:
+        major = 52
     with ZipFile(path) as jar:
         names = jar.namelist()
         require(len(names) == len(set(names)) and jar.testzip() is None, 'Corrupt archive or duplicate entry')
@@ -127,8 +134,12 @@ def validate(path, mc, loader):
                     'Incorrect Fabric ID, version or environment')
             require(data['depends']['minecraft'] in ([mc, '~26.3'] if mc == '26.3' else [mc]),
                     'Incorrect Fabric game requirement')
-            api = 'fabric' if mc in ('1.16.5', '1.17.1', '1.18', '1.18.1', '1.19', '1.19.1') else 'fabric-api'
+            old_api = mc.startswith('1.16.') or mc in ('1.17.1', '1.18', '1.18.1', '1.19', '1.19.1')
+            api = 'fabric' if old_api else 'fabric-api'
             require((api in data['depends']) == (not mc.startswith('26.4')), 'Incorrect API requirement')
+            if mc.startswith('1.16.'):
+                require(data['depends'][api] == '>=0.29.3', 'Fabric networking v1 is required')
+                require('cloth-config2' in data.get('suggests', {}), 'Incorrect vintage Cloth Config ID')
             if mc.startswith('26.4'):
                 require({'ActionCodecMixin', 'ActionJoinMixin', 'ServerActionPacketMixin'} <= set(mixins['mixins'])
                         and {'client.ActionKeysMixin', 'client.ClientActionPacketMixin'} <= set(mixins['client']),
@@ -145,7 +156,24 @@ def validate(path, mc, loader):
             if meta not in names:
                 meta = 'META-INF/mods.toml'
             data = tomllib.loads(jar.read(meta).decode('utf-8'))
+            if forge16:
+                require(meta == 'META-INF/mods.toml' and data['modLoader'] == 'javafml'
+                        and data['loaderVersion'] == '[36,)', 'Incorrect Forge 36 loader metadata')
+                require(mixins['compatibilityLevel'] == 'JAVA_8' and 'client.ArtScreenMixin' in mixins['client']
+                        and b'MixinConfigs: krispaintingtweaks.mixins.json' in jar.read('META-INF/MANIFEST.MF'),
+                        'Missing Forge 36 mixin configuration')
+                require(b'net/minecraft/entity/item/PaintingEntity' in jar.read('kris/paintingtweaks/MotiveAccess.class'),
+                        'Forge 36 requires a remapped JAR')
+                require(not any(b'\x01\x00\x06Record' in jar.read(cls) for cls in classes),
+                        'ModLauncher 8 cannot read record metadata')
+                require(any(d['modId'] == 'cloth-config' and not d['mandatory'] and d['side'] == 'CLIENT'
+                            for d in data['dependencies'][MOD_ID]), 'Expected optional Forge Cloth Config')
             mod = data['mods'][0]
+            if ((loader == 'forge' and legacy and mc not in ('1.19.3', '1.19.4'))
+                    or (loader == 'neoforge' and mc in ('1.20.2', '1.20.3'))):
+                logo = mod.get('logoFile', '')
+                require(logo in names and '/' not in logo and '\\' not in logo and jar.read(logo) == jar.read(icon),
+                        f'{loader} {mc} needs the mod logo at the JAR root')
             require(mod['modId'] == MOD_ID and mod['version'] == release, f'Incorrect {loader} ID or version')
             deps = {d['modId']: d.get('versionRange') for d in data['dependencies'][MOD_ID]}
             require(deps['minecraft'] == ('[26.3,26.4)' if mc == '26.3' else f'[{mc}]'),
@@ -155,25 +183,20 @@ def validate(path, mc, loader):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('versions', nargs='*', help='Exact Minecraft releases, for example 1.21.5 26.4.1')
-    parser.add_argument('--all', action='store_true', help='Process every supported release')
+    parser.add_argument('versions', nargs='*', help='Exact Minecraft releases, for example 1.16.5 1.19.2')
+    parser.add_argument('--all', action='store_true', help='Process every build in the current patch')
     parser.add_argument('--loader', choices=['fabric', 'neoforge', 'forge'], help='Fabric also supplies Quilt')
     parser.add_argument('--collect', action='store_true', help='Validate and copy existing build results')
     args = parser.parse_args()
     if args.all == bool(args.versions):
         parser.error('Choose either exact versions or --all')
-    versions = list(TARGETS) if args.all else list(dict.fromkeys(args.versions))
-    unknown = set(versions) - TARGETS.keys()
+    versions = list(RELEASE_LOADERS) if args.all else list(dict.fromkeys(args.versions))
+    unknown = set(versions) - RELEASE_LOADERS.keys()
     if unknown:
-        parser.error(f'Unknown releases: {sorted(unknown)}')
+        parser.error(f'Outside the {VERSION} release: {sorted(unknown)}')
     sums = []
     for mc in versions:
-        loaders = ['fabric']
-        if mc in FAMILIES['legacy']:
-            if mc != '1.16.5':
-                loaders.append('forge')
-        elif mc != '1.20':
-            loaders.append('neoforge')
+        loaders = RELEASE_LOADERS[mc]
         if args.loader and args.loader not in loaders:
             if not args.all:
                 parser.error(f'{args.loader} is not supported for {mc}')

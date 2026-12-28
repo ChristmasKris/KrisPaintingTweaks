@@ -1,6 +1,6 @@
 import java.time.Duration
 
-// 1.16.5 predates the Fabric game test API. Run in a disposable integrated world.
+// Minecraft 1.16 predates the Fabric game test API. Run in a disposable integrated world.
 sourceSets {
     vintageTest {
         java.srcDir rootProject.file('vintageTest/java')

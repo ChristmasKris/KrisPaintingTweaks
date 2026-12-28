@@ -1,6 +1,7 @@
 def early21 = new File(repo, 'ports/early21')
 // Keep the placement algorithm, config, optional menus and light blending shared with the current port.
 def loader = project.name
+def forge16 = loader == 'forge' && mc == '1.16.5'
 def singleEntryPoint = loader == 'neoforge' && pre21 && mc != '1.20.6'
 def fml1 = loader == 'neoforge' && mc in ['1.20.2', '1.20.3']
 def generateJava = tasks.register('generateJava', Sync) {
@@ -87,6 +88,18 @@ sourceSets.main.resources.srcDir new File(repo, loader + '/src/main/resources')
 processResources {
     inputs.file new File(early21, 'sources.gradle')
     inputs.properties(mc: mc, version: project.version, java: jdk, neo: neo ?: '')
+    if ((loader == 'forge' && before193) || fml1) {
+        // The Mods screen on Forge through 1.19.2 and NeoForge 1.20.2/3 passes
+        // logoFile as a single root filename. Keep the regular asset as well.
+        from(new File(repo, 'common/src/main/resources/assets/krispaintingtweaks/icon.png')) {
+            rename { 'krispaintingtweaks.png' }
+        }
+        filesMatching('META-INF/neoforge.mods.toml') {
+            filter { String line ->
+                line.startsWith('logoFile=') ? 'logoFile="krispaintingtweaks.png"' : line
+            }
+        }
+    }
     if (fml1) {
         from(new File(early21, 'pack.mcmeta')) {
             expand packFormat: mc == '1.20.2' ? 18 : 22
@@ -107,7 +120,7 @@ processResources {
     }
     filesMatching('krispaintingtweaks.mixins.json') {
         filter { line ->
-            if (loader != 'fabric' && line.contains('ArtTooltipFactoryMixin')) return null
+            if (loader != 'fabric' && !forge16 && line.contains('ArtTooltipFactoryMixin')) return null
             if (line.contains('PaintingMixinPlugin') || line.contains('StreamingPaintingGeometryMixin')) return null
             if (!stateRenderer && line.contains('MapRenderStateMixin')) return null
             if (loader == 'neoforge' && legacy && line.contains('PreviewLabelMixin')) return null
@@ -117,7 +130,7 @@ processResources {
     }
 }
 tasks.register('releaseJar', Copy) {
-    from tasks.named(loader == 'fabric' ? 'remapJar' : loader == 'forge' ? 'reobfJar' : 'jar')
+    from tasks.named(loader == 'fabric' || forge16 ? 'remapJar' : loader == 'forge' ? 'reobfJar' : 'jar')
     into new File(repo, (rootProject.findProperty('releaseFolder') ?: 'work/early21/releases/') + mc)
 }
 

@@ -4,6 +4,7 @@ import kris.paintingtweaks.ActionPacket;
 import kris.paintingtweaks.PaintingItems;
 import kris.paintingtweaks.PaintingRotation;
 import kris.paintingtweaks.PlayerActions;
+import kris.paintingtweaks.VintageRotationTest;
 import kris.paintingtweaks.config.PaintingTweaksConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -15,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.decoration.Painting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,6 +26,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldGenSettings;
+import net.minecraft.world.phys.EntityHitResult;
 
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
@@ -48,8 +51,14 @@ public final class VintageClientTest implements ClientModInitializer {
                 if (client.getOverlay() != null || client.screen == null) return;
                 if (++ticks > 400) throw new AssertionError("Timed out loading painting assets");
                 if (ticks == 1) {
+                    client.options.pauseOnLostFocus = false;
                     check("minecraft:feather".equals(PaintingTweaksConfig.get().brushItem), "Default feather");
-                    client.setScreen(SettingsScreen.create(client.screen));
+                    if (!Boolean.getBoolean("kpt.noMenu")) {
+                        var settings = new ModMenuIntegration().getModConfigScreenFactory().create(client.screen);
+                        check(settings != null, "Mod Menu did not find Cloth Config");
+                        client.setScreen(settings);
+                    }
+                    checkLighting();
                 }
                 var asset = new ResourceLocation("minecraft", "pointer");
                 var a = ArtCache.get(asset, 16);
@@ -69,6 +78,9 @@ public final class VintageClientTest implements ClientModInitializer {
             }
             case WORLD -> {
                 if (client.player == null || client.level == null || client.screen != null) return;
+                if (!client.level.hasChunkAt(client.player.blockPosition())) return;
+                checkClient(client);
+                VintageRenderTest.verify(client);
                 var server = client.getSingleplayerServer();
                 preserved = CompletableFuture.supplyAsync(() -> exercise(server), server);
                 stage = Stage.TOOLTIP;
@@ -93,12 +105,68 @@ public final class VintageClientTest implements ClientModInitializer {
         }
     }
 
+    private static void checkLighting() {
+        var config = PaintingTweaksConfig.get();
+        int[] lights = {0, 0xF00000, 0xF0, 0xF000F0};
+        check(PaintingLighting.frontLight(0, 0, 2, 2, lights, 0) == 0x780078, "Painting center");
+        check(PaintingLighting.frontLight(0, 0, 1, 2, lights, 0) == 0x780000, "Painting strip");
+        config.smoothLighting = false;
+        check(PaintingLighting.frontLight(0, 0, 2, 2, lights, 77) == 77, "Vanilla lighting");
+        config.smoothLighting = true;
+
+        int[] wall = {-1, -1, -1, -1, 0, -1, -1, -1, -1};
+        check(MapLighting.fromGrid(wall, 0) == null, "Isolated map");
+        wall[5] = 0xF000F0;
+        var pair = MapLighting.fromGrid(wall, 0);
+        check(pair.bottomLeft() == 0 && pair.topRight() == 0x780078, "Map edge");
+        var rotated = MapLighting.fromGrid(wall, 1);
+        check(rotated.bottomRight() == 0 && rotated.topRight() == 0x780078, "Rotated map");
+    }
+
+    private static void checkClient(Minecraft client) {
+        var config = PaintingTweaksConfig.get();
+        var anchor = client.player.blockPosition().above(6);
+        var wall = anchor.south();
+        client.level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+        var sizes = new PreviewSizes();
+        var shapes = sizes.prepare(net.minecraft.core.Registry.MOTIVE, client.level, wall, Direction.NORTH);
+        check(shapes.size() > 1 && shapes.stream().filter(s -> sizes.canFit(s.value())).count() == 1,
+                "Preview on a single block");
+        var painting = new Painting(client.level, anchor, Direction.NORTH);
+        var previous = client.hitResult;
+        client.hitResult = new EntityHitResult(painting);
+        check(PaintingIdOverlay.currentLines(client).isEmpty(), "Painting details off by default");
+        config.showPaintingId = config.showPaintingDimensions = true;
+        var text = PaintingIdOverlay.currentLines(client);
+        check(text.size() == 2 && text.get(1).endsWith("1 x 1"), "Painting F3");
+        config.paintingProtection = 1;
+        check(InteractionGuard.prevent(client, false, false), "Block the first hit");
+        check(!InteractionGuard.prevent(client, false, false), "Allow the second hit");
+        var frame = new ItemFrame(client.level, anchor, Direction.NORTH);
+        var map = new ItemStack(Items.FILLED_MAP);
+        map.getOrCreateTag().putInt("map", 42);
+        frame.setItem(map);
+        frame.setRotation(1);
+        client.hitResult = new EntityHitResult(frame);
+        config.showFramedMapInfo = true;
+        text = PaintingIdOverlay.currentLines(client);
+        check(text.contains("Map ID: 42") && text.contains("Map rotation: 90\u00b0"), "Map F3");
+        config.mapRotationProtection = 1;
+        check(InteractionGuard.prevent(client, true, false), "Block first rotation");
+        check(InteractionGuard.prevent(client, true, true), "Held use does not confirm");
+        check(!InteractionGuard.prevent(client, true, false), "Second click confirms");
+        config.paintingProtection = config.mapRotationProtection = 0;
+        config.showFramedMapInfo = config.showPaintingId = config.showPaintingDimensions = false;
+        client.hitResult = previous;
+    }
+
     private static ItemStack exercise(MinecraftServer server) {
         var player = server.getPlayerList().getPlayers().get(0);
         var level = server.overworld();
         var anchor = player.blockPosition().above(6);
         level.setBlockAndUpdate(anchor.south(), Blocks.STONE.defaultBlockState());
         var painting = new Painting(level, anchor, Direction.NORTH);
+        VintageRotationTest.verify(level, anchor);
         check(painting.survives(), "Painting anchor");
         check(PaintingRotation.onPlacement(player, painting, () -> level.addFreshEntity(painting)), "Placement");
         var config = PaintingTweaksConfig.get();
